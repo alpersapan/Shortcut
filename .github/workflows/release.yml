@@ -1,0 +1,57 @@
+name: Build and Release Windows Executable
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (ör. v0.1.0)"
+        required: true
+        default: "v0.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: Publish single-file Shortcut.exe (win-x64)
+        shell: pwsh
+        run: |
+          dotnet publish Shortcut.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeAllContentForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=none `
+            -p:DebugSymbols=false `
+            -o publish/win-x64
+
+      - name: Create ZIP archive
+        shell: pwsh
+        run: Compress-Archive -Path publish/win-x64/Shortcut.exe -DestinationPath publish/Shortcut-win-x64.zip -Force
+
+      - name: Create GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ inputs.tag || github.ref_name }}
+        run: |
+          gh release create "$env:TAG_NAME" `
+            publish/win-x64/Shortcut.exe `
+            publish/Shortcut-win-x64.zip `
+            --title "Shortcut $env:TAG_NAME" `
+            --generate-notes

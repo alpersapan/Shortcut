@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>Shortcut</AssemblyName>
+    <RootNamespace>Shortcut</RootNamespace>
+    <Version>0.1.0</Version>
+    <Product>Shortcut</Product>
+    <Description>Modüler Windows mini araç takımı</Description>
+    <ApplicationIcon>Assets\shortcut.ico</ApplicationIcon>
+    <!-- WPF mixed-mode assembly (DirectWriteForwarder.dll) requires IncludeAllContentForSelfExtract in single-file publish -->
+    <NoWarn>$(NoWarn);NETSDK1244</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\shortcut.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Avoid WPF/WinForms type collisions; use explicit aliases in TrayIconManager -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+  </ItemGroup>
+
+</Project>
+

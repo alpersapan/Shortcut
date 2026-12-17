@@ -1,0 +1,124 @@
+<Window x:Class="Shortcut.UI.PopupHostWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Topmost="True"
+        SizeToContent="Height"
+        Width="408"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        PreviewKeyDown="Window_PreviewKeyDown"
+        Deactivated="Window_Deactivated"
+        SizeChanged="Window_SizeChanged">
+
+    <Window.Resources>
+        <Style x:Key="CloseButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="26" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#9CA3AF" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Border"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#2D3240" />
+                                <Setter Property="Foreground" Value="#F3F4F6" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#232734" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <!-- Outer margin gives room for drop shadow and natural inset from screen WorkArea edges -->
+    <Grid x:Name="AnimatedContainer" Margin="14" Opacity="1">
+        <Grid.RenderTransform>
+            <TranslateTransform x:Name="SlideTransform" Y="0" />
+        </Grid.RenderTransform>
+
+        <Border Background="#1B1E26"
+                BorderBrush="#323746"
+                BorderThickness="1"
+                CornerRadius="12"
+                Padding="16,14,16,14">
+            <Border.Effect>
+                <DropShadowEffect Color="#000000"
+                                  BlurRadius="20"
+                                  ShadowDepth="4"
+                                  Opacity="0.48" />
+            </Border.Effect>
+
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Header -->
+                <Grid Grid.Row="0" Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                        <TextBlock x:Name="ToolTitleText"
+                                   Text="Şifre Üretici"
+                                   Foreground="#F9FAFB"
+                                   FontSize="14"
+                                   FontWeight="SemiBold" />
+                        <TextBlock x:Name="ToolSubtitleText"
+                                   Text="Güvenli rastgele şifre"
+                                   Foreground="#8B93A7"
+                                   FontSize="11"
+                                   Margin="0,1,0,0" />
+                    </StackPanel>
+
+                    <Border Grid.Column="1"
+                            Background="#252936"
+                            BorderBrush="#353B4D"
+                            BorderThickness="1"
+                            CornerRadius="5"
+                            Padding="7,3"
+                            VerticalAlignment="Center"
+                            Margin="8,0,8,0">
+                        <TextBlock x:Name="HotkeyBadgeText"
+                                   Text="Ctrl + Alt + P"
+                                   Foreground="#A5B4FC"
+                                   FontFamily="Cascadia Mono, Consolas"
+                                   FontSize="10.5" />
+                    </Border>
+
+                    <Button Grid.Column="2"
+                            Style="{StaticResource CloseButtonStyle}"
+                            ToolTip="Kapat (Esc)"
+                            Content="✕"
+                            Click="CloseButton_Click" />
+                </Grid>
+
+                <!-- Active Tool Content -->
+                <ContentPresenter x:Name="ToolContentHost" Grid.Row="1" />
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
+
