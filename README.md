@@ -37,6 +37,44 @@ Arka planda sistem tepsisinde (System Tray) sessizce çalışır; global kısayo
 * **Sağ Panel (Canlı Tarayıcı Önizleme):** Microsoft Edge **WebView2 (Chromium)** motoru ile HTML/CSS/SVG çıktısını tarayıcıda göründüğü gibi canlı olarak gösterir. Sağ tık → **İncele (DevTools)** ve tek tıkla **Tarayıcıda Aç** desteklidir.
 * İstenirse sağ paneldeki **DOM** sekmesine geçilerek etiket ağacı, arama (`Ctrl + F`) ve **CSS Seçici** kopyalama kullanılabilir.
 
+#### 5. JSON Viewer (`Ctrl + Alt + F + J`)
+* Türkçe karakterleri kaçış dizisine (`\u...`) çevirmeden okunaklı **Formatla** (`Ctrl + Shift + F`) ve **Sıkıştır (Minify)** desteği.
+* Sürüklenebilir **Bölünmüş / Metin / Ağaç** görünüm modları, tür bazlı renklendirilmiş ağaç (`string`, `number`, `boolean`, `null`, nesne/dizi) ve satır/sütun numaralı doğrulama hataları.
+* Ağaç içi anlık arama (`Ctrl + F`), sağ tıkla **Değeri Kopyala**, **JSONPath Kopyala** (`$.items[1].price`) veya **Alt JSON'u Kopyala**, `.json` sürükle-bırak.
+
+#### 6. Color Picker (`Ctrl + Alt + C`)
+* **Ekrandan Renk Seç (`P`):** Tüm ekranları kapsayan **11×11 piksel büyüteçli** pipet arayüzüyle herhangi bir pikselin rengini anında seçin (`Sol Tık`: seç, `Sağ Tık / Esc`: iptal).
+* `#HEX` veya `rgb(...)` yazarak/yapıştırarak renk inceleme, RGB sürgüleriyle ince ayar ve WCAG kontrast oranı bilgisi.
+* Tek tıkla **HEX**, **RGB**, **HSL** ve **C# (`Color.FromRgb`)** formatlarını kopyalama (`Enter`: HEX kopyala) ve kalıcı **Son Seçilen Renkler** paleti.
+
+#### 7. Ekran Cetveli (`Ctrl + Alt + R`)
+* **Kutu / Sürükle Modu (`1`):** Ekranda sürükleyerek piksel genişlik, yükseklik, en-boy oranı ve çapraz mesafe ölçümü (`Shift` ile tam yatay/dikey düz çizgi).
+* **Akıllı Kenar Modu (`2` veya `Tab`):** İmleci iki eleman arasındaki boşluğa getirdiğinizde renk sınırlarını otomatik algılayıp yatay/dikey piksel mesafesini anında gösterir (`Sol Tık` ile sabitle).
+* **`C`** ile `320x48`, **`Shift + C`** ile CSS (`width: 320px; height: 48px;`) olarak kopyalama, **`Enter`** ile kopyalayıp kapatma.
+
+#### 8. Ekran Alıntısı Stüdyosu (`Ctrl + Alt + S`)
+* **Hızlı Yakalama:** **Bölge Seç (`N`)**, **Tam Ekran**, **3 sn Gecikmeli** (açılır menü ve tooltip yakalamak için) veya `Ctrl + V` / sürükle-bırak ile mevcut görseli açma.
+* **Çizim & Sansür (`Ctrl + Z` geri alma destekli):** Hassas bilgileri tek sürüklemeyle gizleyen **Piksel Sansür**, **Ok**, **Kutu**, **Fosforlu Vurgu**, otomatik artan **Numaralı Adım Rozetleri (`① ② ③`)** ve **Metin Etiketi**.
+* **📌 Ekrana Sabitle (Pin to Screen):** Alıntıyı her zaman üstte duran çerçevesiz, tekerlekle yakınlaştırılabilir ve saydamlığı ayarlanabilir bir referans kartı olarak ekrana sabitleyin.
+* **✨ Sunum Çerçevesi (Beautify):** 5 tema seçeneğiyle tek tıkla yuvarlatılmış köşeler, yumuşak gölge ve degrade arka plan ekleyin.
+* **Dışa Aktarım:** **PNG / JPG (kalite ayarlı) / çoklu boyutlu ICO / BMP**, ölçek küçültme (`%75 / %50 / %25`), **Görseli Kopyala (`Ctrl + C`)**, **Kaydet (`Ctrl + S`)** ve **Base64 Data URI Kopyala**.
+
+#### 9. Sunum & Odak Yardımcısı (`Ctrl + Alt + L`)
+* **📡 İşaret / Ping (`Ctrl`):** Ekranı karartmadan farenin yerini anında belli eder — tek başına **`Ctrl`** tuşuna dokunduğunuzda 3 katmanlı parlak radar/sonar dalgası yayılır, **`Ctrl`** tuşuna basılı tuttuğunuzda imlecin etrafında nabız gibi atan hedef halkası takip eder (`Ctrl+C`, `Ctrl+V` gibi kısayollarda yanlış tetiklenmez; tamamen tıklama geçirgendir).
+* **🎯 Dikkat Halkası & Tıklama Dalgası:** İmleci takip eden parlak vurgu halkası + her sol/sağ tıklamada yayılıp sönen renkli tıklama dalgası (ekran paylaşımı ve uzaktan destek için ideal).
+* **✏️ Lazer Kalem:** Canlı ekranın üstüne parlayan lazer iziyle çizim yapın (**Sönen İz** modunda 2 saniyede kendi silinir, **Sabit Kalem** modunda siz temizleyene kadar kalır; `Esc` veya sağ tıkla çizimden çıkılır).
+* Üstte sürüklenebilir kompakt kontrol çubuğu; **`Ctrl + Alt + L`** ile istediğiniz an açıp kapatabilirsiniz.
+
+#### 10. Canlı Mercek (`Ctrl + Alt + M`)
+* Fareyi 60 FPS hızında takip eden, **tıklama geçirgen** ve kendini yakalamayan (`WDA_EXCLUDEFROMCAPTURE`) yüzen canlı ekran büyüteci.
+* **`1.5x – 10x`** yakınlaştırma (`2x / 4x / 8x` hızlı butonlar + `− / +`), **Yuvarlak / Kare** şekil, **Küçük / Orta / Büyük** mercek boyutu.
+* **Piksel Modu** (keskin piksel görünümü + merkez hedef artısı) ve **❄ Dondur** (`Ctrl` dokunuşu veya Orta Tık ile fareyi oynatmadan yerinde sabitleme) desteği.
+
+#### 11. Akıllı Kısa Kod Genişletici — Text Expander (`Ctrl + Alt + E`)
+* Hangi uygulamada olursanız olun (WhatsApp, mail, tarayıcı, Word, IDE) kendi tanımladığınız kısa kodları (`;mail`, `;iban`, `;slm`, `;tarih`, `;pw`...) otomatik uzun metne dönüştürür; **Türkçe Q / F klavye** tam uyumludur.
+* **Dinamik Değişkenler:** **`{tarih}`**, **`{saat}`**, **`{pano}`** (panodaki metni şablona yerleştirir), **`{imlec}`** (yapıştırdıktan sonra imleci tam belirttiğiniz noktaya geri çeker) ve **`{sifre}`** (kriptografik şifre üretir).
+* **Boşluk / Tab sonrası** veya **Anında** tetikleme seçimi, tek tık **Duraklat**, canlı **Hızlı Deneme Kutusu**, JSON içe/dışa aktarma; mevcut panonuzu korur ve Windows `Win + V` geçmişini kirletmez (yazılanlar diske loglanmaz).
+
 ---
 
 ### Kısayol Referansı
@@ -45,10 +83,17 @@ Arka planda sistem tepsisinde (System Tray) sessizce çalışır; global kısayo
 | :--- | :--- |
 | **`Ctrl + Alt + Space`** | Shortcut Hub'ı aç / kapat |
 | **`Ctrl + Alt + P`** | Şifre Üretici penceresini aç |
+| **`Ctrl + Alt + E`** | Kısa Kod Genişletici yönetim ekranını aç |
+| **`Ctrl + Alt + C`** | Color Picker penceresini aç |
+| **`Ctrl + Alt + R`** | Ekran Cetveli katmanını başlat |
+| **`Ctrl + Alt + S`** | Ekran Alıntısı Stüdyosunu aç |
+| **`Ctrl + Alt + L`** | Sunum & Odak Yardımcısını aç / kapat |
+| **`Ctrl + Alt + M`** | Canlı Mercek büyütecini aç / kapat |
 | **`Ctrl + Alt + F`** → **`X`** | XML Viewer penceresini aç |
 | **`Ctrl + Alt + F`** → **`H`** | HTML Viewer penceresini aç |
+| **`Ctrl + Alt + F`** → **`J`** | JSON Viewer penceresini aç |
 
-> **İki Aşamalı (Chord) Kısayollar:** `Ctrl + Alt + F` bastığınızda sağ alt köşede mevcut formatlama kısayollarını gösteren küçük bir bilgi çubuğu belirir. `Ctrl + Alt` tuşlarını basılı tutarak ya da bıraktıktan hemen sonra `X` veya `H` tuşuna basabilirsiniz (`Esc` veya 2.5 saniye sonunda otomatik iptal olur).
+> **İki Aşamalı (Chord) Kısayollar:** `Ctrl + Alt + F` bastığınızda sağ alt köşede mevcut formatlama kısayollarını gösteren küçük bir bilgi çubuğu belirir. `Ctrl + Alt` tuşlarını basılı tutarak ya da bıraktıktan hemen sonra `X`, `H` veya `J` tuşuna basabilirsiniz (`Esc` veya 2.5 saniye sonunda otomatik iptal olur).
 
 ---
 
@@ -110,8 +155,15 @@ shortcut/
 │   └── ClipboardHelper.cs           # Kilit çakışmalarına karşı yeniden denemeli pano yardımcısı
 ├── Tools/
 │   ├── PasswordGenerator/           # Kriptografik şifre üretici aracı ve görünümü
+│   ├── TextExpander/                # Türkçe klavye uyumlu akıllı kısa kod genişletici motoru ve stüdyosu
+│   ├── ColorPicker/                 # Piksel büyüteçli ekran renk seçici ve format dönüştürücü
+│   ├── ScreenRuler/                 # Kutu ve akıllı kenar algılamalı piksel ekran cetveli
+│   ├── ScreenCapture/               # Ekran alıntısı stüdyosu, sansür, çizim, pin ve dışa aktarım
+│   ├── PresentationPointer/         # Ctrl konum ping'i, tıklama dalgası ve sönen lazer kalem overlay'i
+│   ├── LiveMagnifier/               # 60 FPS tıklama geçirgen canlı yuvarlak/kare ekran merceği
 │   ├── XmlViewer/                   # XXE korumalı XML ayrıştırıcı, ağaç ve XPath aracı
-│   └── HtmlViewer/                  # HTML5 DOM ayrıştırıcı, CSS/JS/HTML beautifier ve WebView2 önizleme
+│   ├── HtmlViewer/                  # HTML5 DOM ayrıştırıcı, CSS/JS/HTML beautifier ve WebView2 önizleme
+│   └── JsonViewer/                  # System.Text.Json ayrıştırıcı, renkli ağaç ve JSONPath aracı
 ├── UI/
 │   ├── HubWindow.xaml(.cs)          # Sağ altta açılan aranabilir Shortcut Hub & hızlı ayarlar
 │   ├── ToolWindowHost.xaml(.cs)     # Ekran ortasında açılan boyutlandırılabilir özel koyu pencere
@@ -176,7 +228,7 @@ public sealed class JsonViewerTool : ITool
 registry.Register(new JsonViewerTool());
 ```
 
-Kayıt sonrasında araç otomatik olarak **Shortcut Hub** listesine, arama sonuçlarına, **System Tray** sağ tık menüsüne, global kısayol dinleyicisine ve (chord kullanıyorsa) **ChordHintWindow** ipucu çubuğuna dahil olur.
+Kayıt sonrasında araç otomatik olarak **Shortcut Hub** listesine, arama sonuçlarına, global kısayol dinleyicisine ve (chord kullanıyorsa) **ChordHintWindow** ipucu çubuğuna dahil olur.
 
 ---
 

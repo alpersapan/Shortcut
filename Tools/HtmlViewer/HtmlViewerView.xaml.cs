@@ -13,7 +13,8 @@ namespace Shortcut.Tools.HtmlViewer;
 
 public partial class HtmlViewerView : UserControl
 {
-    private const int MaxNavigateToStringChars = 1_500_000;
+    // Safely under WebView2's 2MB NavigateToString byte limit even for multi-byte UTF-8 text.
+    private const int MaxNavigateToStringChars = 500_000;
 
     private const string EmptyPreviewHtml = """
         <!DOCTYPE html>
@@ -92,6 +93,46 @@ public partial class HtmlViewerView : UserControl
             _feedbackTimer.Stop();
             FeedbackText.Text = string.Empty;
         };
+
+        if (Application.Current is not null)
+        {
+            Application.Current.Exit += (_, _) => CleanupWebViewAndTempFile();
+        }
+    }
+
+    private void CleanupWebViewAndTempFile()
+    {
+        _updateDebounceTimer.Stop();
+        _feedbackTimer.Stop();
+
+        try
+        {
+            if (PreviewWebView.CoreWebView2 is not null)
+            {
+                PreviewWebView.CoreWebView2.NewWindowRequested -= CoreWebView2_NewWindowRequested;
+            }
+
+            PreviewWebView.Dispose();
+        }
+        catch
+        {
+            // Ignore disposal errors during shutdown.
+        }
+
+        if (!string.IsNullOrEmpty(_tempPreviewFilePath))
+        {
+            try
+            {
+                if (File.Exists(_tempPreviewFilePath))
+                {
+                    File.Delete(_tempPreviewFilePath);
+                }
+            }
+            catch
+            {
+                // Ignore temp file cleanup errors.
+            }
+        }
     }
 
     public void OnShown()
@@ -103,6 +144,11 @@ public partial class HtmlViewerView : UserControl
     {
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F && DomTabRadio.IsChecked == true)
         {
+            if (RightPane.Visibility != Visibility.Visible)
+            {
+                SplitViewRadio.IsChecked = true;
+            }
+
             SearchTextBox.Focus();
             SearchTextBox.SelectAll();
             return true;
@@ -145,16 +191,23 @@ public partial class HtmlViewerView : UserControl
 
             await PreviewWebView.EnsureCoreWebView2Async(environment);
 
+            if (Dispatcher.HasShutdownStarted || PreviewWebView.CoreWebView2 is null)
+            {
+                return;
+            }
+
             PreviewWebView.CoreWebView2.Settings.AreDevToolsEnabled = true;
             PreviewWebView.CoreWebView2.Settings.IsStatusBarEnabled = false;
             PreviewWebView.CoreWebView2.NewWindowRequested += CoreWebView2_NewWindowRequested;
 
             _webViewReady = true;
             WebViewStatusText.Visibility = Visibility.Collapsed;
+            PreviewWebView.Visibility = Visibility.Visible;
             RenderPreview(HtmlEditorTextBox.Text);
         }
         catch (Exception ex)
         {
+            PreviewWebView.Visibility = Visibility.Collapsed;
             WebViewStatusText.Text =
                 $"WebView2 önizleme başlatılamadı.{Environment.NewLine}{ex.Message}{Environment.NewLine}DOM sekmesini kullanabilir veya 'Tarayıcıda Aç' ile görüntüleyebilirsiniz.";
             WebViewStatusText.Visibility = Visibility.Visible;
@@ -241,8 +294,15 @@ public partial class HtmlViewerView : UserControl
 
             if (rawHtml.Length <= MaxNavigateToStringChars)
             {
-                PreviewWebView.NavigateToString(rawHtml);
-                return;
+                try
+                {
+                    PreviewWebView.NavigateToString(rawHtml);
+                    return;
+                }
+                catch (ArgumentException)
+                {
+                    // Fall through to temp file if UTF-8 byte length still exceeded WebView2's limit.
+                }
             }
 
             // WebView2 NavigateToString has a ~2MB limit; fall back to a temp file for huge HTML documents.
@@ -285,10 +345,17 @@ public partial class HtmlViewerView : UserControl
             return;
         }
 
-        string formatted = HtmlViewerService.FormatPretty(raw);
-        SetEditorText(formatted);
-        RefreshOutput();
-        ShowFeedback("Biçimlendirildi ✓");
+        try
+        {
+            string formatted = HtmlViewerService.FormatPretty(raw);
+            SetEditorText(formatted);
+            RefreshOutput();
+            ShowFeedback("Biçimlendirildi ✓");
+        }
+        catch (Exception ex)
+        {
+            ShowFeedback($"Biçimlendirme hatası: {ex.Message}");
+        }
     }
 
     private void MinifyCurrentHtml()
@@ -299,14 +366,22 @@ public partial class HtmlViewerView : UserControl
             return;
         }
 
-        string minified = HtmlViewerService.Minify(raw);
-        SetEditorText(minified);
-        RefreshOutput();
-        ShowFeedback("Sıkıştırıldı ✓");
+        try
+        {
+            string minified = HtmlViewerService.Minify(raw);
+            SetEditorText(minified);
+            RefreshOutput();
+            ShowFeedback("Sıkıştırıldı ✓");
+        }
+        catch (Exception ex)
+        {
+            ShowFeedback($"Sıkıştırma hatası: {ex.Message}");
+        }
     }
 
     private void SetEditorText(string text)
     {
+        _updateDebounceTimer.Stop();
         _suppressTextChanged = true;
         try
         {
@@ -323,6 +398,7 @@ public partial class HtmlViewerView : UserControl
 
     private void LoadFromFile(string filePath)
     {
+        _updateDebounceTimer.Stop();
         try
         {
             string content = File.ReadAllText(filePath);
@@ -423,8 +499,14 @@ public partial class HtmlViewerView : UserControl
         HtmlEditorTextBox.Focus();
     }
 
-    private void RefreshPreviewButton_Click(object sender, RoutedEventArgs e)
+    private async void RefreshPreviewButton_Click(object sender, RoutedEventArgs e)
     {
+        if (!_webViewReady)
+        {
+            await EnsureWebViewInitializedAsync();
+            return;
+        }
+
         RenderPreview(HtmlEditorTextBox.Text);
         ShowFeedback("Önizleme yenilendi");
     }
@@ -548,11 +630,29 @@ public partial class HtmlViewerView : UserControl
 
     private void TreeViewItem_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (sender is TreeViewItem item)
+        if (sender is TreeViewItem item &&
+            ReferenceEquals(FindAncestor<TreeViewItem>(e.OriginalSource as DependencyObject), item))
         {
             item.IsSelected = true;
             item.Focus();
         }
+    }
+
+    private static T? FindAncestor<T>(DependencyObject? current) where T : DependencyObject
+    {
+        while (current is not null)
+        {
+            if (current is T match)
+            {
+                return match;
+            }
+
+            current = current is Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(current)
+                : LogicalTreeHelper.GetParent(current);
+        }
+
+        return null;
     }
 
     private void CopyNodeValue_Click(object sender, RoutedEventArgs e)

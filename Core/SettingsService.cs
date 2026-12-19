@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using Shortcut.Tools.PasswordGenerator;
+using Shortcut.Tools.TextExpander;
 
 namespace Shortcut.Core;
 
@@ -8,6 +9,8 @@ public sealed class AppSettings
 {
     public bool ShowStartupNotification { get; set; } = true;
     public PasswordOptions PasswordGenerator { get; set; } = new();
+    public List<string> RecentColors { get; set; } = [];
+    public TextExpanderSettings TextExpander { get; set; } = new();
 }
 
 public sealed class SettingsService
@@ -33,7 +36,9 @@ public sealed class SettingsService
         {
             if (!File.Exists(_filePath))
             {
-                return new AppSettings();
+                var fresh = new AppSettings();
+                fresh.TextExpander.EnsureDefaults();
+                return fresh;
             }
 
             string json = File.ReadAllText(_filePath);
@@ -41,11 +46,16 @@ public sealed class SettingsService
             settings ??= new AppSettings();
             settings.PasswordGenerator ??= new PasswordOptions();
             settings.PasswordGenerator.Normalize();
+            settings.RecentColors ??= [];
+            settings.TextExpander ??= new TextExpanderSettings();
+            settings.TextExpander.EnsureDefaults();
             return settings;
         }
         catch
         {
-            return new AppSettings();
+            var fallback = new AppSettings();
+            fallback.TextExpander.EnsureDefaults();
+            return fallback;
         }
     }
 
@@ -60,7 +70,9 @@ public sealed class SettingsService
             }
 
             string json = JsonSerializer.Serialize(settings, JsonOptions);
-            File.WriteAllText(_filePath, json);
+            string tempPath = _filePath + ".tmp";
+            File.WriteAllText(tempPath, json);
+            File.Move(tempPath, _filePath, overwrite: true);
         }
         catch
         {

@@ -1,0 +1,91 @@
+<Window x:Class="Shortcut.Tools.LiveMagnifier.MagnifierLensWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        SizeToContent="WidthAndHeight"
+        UseLayoutRounding="True"
+        SourceInitialized="Window_SourceInitialized"
+        Closed="Window_Closed">
+
+    <Grid Margin="16">
+        <Grid x:Name="LensHost" Width="260" Height="260">
+            <!-- Outer shadow & sleek bezel ring -->
+            <Border x:Name="OuterBezel"
+                    CornerRadius="130"
+                    BorderBrush="#38BDF8"
+                    BorderThickness="2.5"
+                    Background="#151820">
+                <Border.Effect>
+                    <DropShadowEffect Color="#000000"
+                                      BlurRadius="20"
+                                      ShadowDepth="4"
+                                      Opacity="0.65" />
+                </Border.Effect>
+
+                <Grid>
+                    <!-- Clipped Magnified Image -->
+                    <Grid x:Name="ImageClipHost" Margin="2">
+                        <Image x:Name="MagnifiedImage"
+                               Stretch="Fill"
+                               RenderOptions.BitmapScalingMode="HighQuality" />
+                    </Grid>
+
+                    <!-- Optional Pixel-Mode Center Crosshair -->
+                    <Grid x:Name="CrosshairOverlay"
+                          Visibility="Collapsed"
+                          IsHitTestVisible="False">
+                        <Line X1="0" Y1="0.5" X2="1" Y2="0.5"
+                              Stretch="Fill"
+                              Stroke="#44FFFFFF"
+                              StrokeThickness="1"
+                              VerticalAlignment="Center" />
+                        <Line X1="0.5" Y1="0" X2="0.5" Y2="1"
+                              Stretch="Fill"
+                              Stroke="#44FFFFFF"
+                              StrokeThickness="1"
+                              HorizontalAlignment="Center" />
+                        <Border Width="12"
+                                Height="12"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                BorderBrush="#38BDF8"
+                                BorderThickness="1.5" />
+                    </Grid>
+
+                    <!-- Subtle Inner Glass Rim -->
+                    <Border x:Name="InnerRim"
+                            CornerRadius="128"
+                            BorderBrush="#33FFFFFF"
+                            BorderThickness="1"
+                            IsHitTestVisible="False" />
+                </Grid>
+            </Border>
+
+            <!-- Compact Zoom & Freeze Badge tucked at bottom rim -->
+            <Border x:Name="ZoomBadge"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Bottom"
+                    Margin="0,0,0,-8"
+                    Background="#F01B1E26"
+                    BorderBrush="#38BDF8"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="8,2"
+                    IsHitTestVisible="False">
+                <TextBlock x:Name="ZoomBadgeText"
+                           Text="3.0x"
+                           Foreground="#E0F2FE"
+                           FontFamily="Cascadia Mono, Consolas"
+                           FontSize="10.5"
+                           FontWeight="SemiBold" />
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
+

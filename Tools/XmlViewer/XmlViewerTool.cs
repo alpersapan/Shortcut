@@ -9,7 +9,7 @@ public sealed class XmlViewerTool : ITool
     private XmlViewerView? _view;
 
     public string Id => "xml-viewer";
-    public string DisplayName => "XML Viewer";
+    public string DisplayName => "XML Görüntüleyici";
     public string Subtitle => "Biçimlendirme, doğrulama ve ağaç görünümü";
     public string IconText => "</>";
     public string AccentHex => "#38BDF8";

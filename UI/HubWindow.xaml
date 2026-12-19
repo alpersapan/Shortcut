@@ -260,7 +260,7 @@
                                          Padding="0,0,10,0"
                                          TextChanged="SearchTextBox_TextChanged" />
                                 <TextBlock x:Name="SearchPlaceholder"
-                                           Text="Araç ara... (şifre, xml, format)"
+                                           Text="Araç ara... (şifre, xml, html, json, renk)"
                                            Foreground="#5D657A"
                                            FontSize="12.5"
                                            VerticalAlignment="Center"
@@ -273,7 +273,8 @@
                     <ListBox x:Name="ToolsListBox"
                              Background="Transparent"
                              BorderThickness="0"
-                             MaxHeight="280"
+                             MaxHeight="345"
+                             ScrollViewer.CanContentScroll="False"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              ItemContainerStyle="{StaticResource ToolCardItemStyle}"
                              PreviewMouseLeftButtonUp="ToolsListBox_PreviewMouseLeftButtonUp">

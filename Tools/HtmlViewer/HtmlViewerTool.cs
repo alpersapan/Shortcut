@@ -9,7 +9,7 @@ public sealed class HtmlViewerTool : ITool
     private HtmlViewerView? _view;
 
     public string Id => "html-viewer";
-    public string DisplayName => "HTML Viewer";
+    public string DisplayName => "HTML Görüntüleyici";
     public string Subtitle => "Canlı tarayıcı önizleme ve biçimlendirme";
     public string IconText => "H5";
     public string AccentHex => "#FB923C";

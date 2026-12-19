@@ -6,7 +6,8 @@ namespace Shortcut.Core;
 public enum ToolPresentationMode
 {
     TrayPopup,
-    Window
+    Window,
+    Direct
 }
 
 public sealed record ToolWindowSize(double Width, double Height, double MinWidth, double MinHeight)
@@ -36,4 +37,5 @@ public interface ITool
     FrameworkElement CreateView(IToolHost host);
     void OnShown();
     bool HandleKeyDown(KeyEventArgs e);
+    void ExecuteDirect(IToolHost host) { }
 }

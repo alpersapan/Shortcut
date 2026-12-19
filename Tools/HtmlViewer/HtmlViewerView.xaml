@@ -579,7 +579,7 @@
 
                     <!-- Right Pane Content: Live WebView2 Browser Preview -->
                     <Grid x:Name="BrowserPreviewHost" Grid.Row="1" Background="#1B1F2A">
-                        <wv2:WebView2 x:Name="PreviewWebView" />
+                        <wv2:WebView2 x:Name="PreviewWebView" Visibility="Collapsed" />
 
                         <TextBlock x:Name="WebViewStatusText"
                                    Text="Tarayıcı önizleme hazırlanıyor..."

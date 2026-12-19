@@ -18,6 +18,8 @@ public sealed record XmlParseResult(
 
 public static class XmlViewerService
 {
+    private const int MaxTreeDepth = 200;
+
     public static XmlParseResult Parse(string? rawXml)
     {
         if (string.IsNullOrWhiteSpace(rawXml))
@@ -135,10 +137,16 @@ public static class XmlViewerService
             return;
         }
 
-        node.IsExpanded = isExpanded;
-        foreach (XmlTreeNode child in node.Children)
+        var stack = new Stack<XmlTreeNode>();
+        stack.Push(node);
+        while (stack.Count > 0)
         {
-            SetExpandedRecursive(child, isExpanded);
+            XmlTreeNode current = stack.Pop();
+            current.IsExpanded = isExpanded;
+            foreach (XmlTreeNode child in current.Children)
+            {
+                stack.Push(child);
+            }
         }
     }
 
@@ -148,7 +156,8 @@ public static class XmlViewerService
         {
             DtdProcessing = DtdProcessing.Prohibit,
             XmlResolver = null,
-            IgnoreWhitespace = true
+            IgnoreWhitespace = true,
+            MaxCharactersFromEntities = 1024
         };
 
         using var stringReader = new StringReader(rawXml);
@@ -158,13 +167,38 @@ public static class XmlViewerService
 
     private static string WriteDocument(XDocument doc, XmlWriterSettings settings)
     {
-        var sb = new StringBuilder();
-        using (var writer = XmlWriter.Create(sb, settings))
+        Encoding targetEncoding = ResolveDeclaredEncoding(doc.Declaration?.Encoding);
+        settings.Encoding = targetEncoding;
+
+        using var writer = new EncodedStringWriter(targetEncoding);
+        using (var xmlWriter = XmlWriter.Create(writer, settings))
         {
-            doc.Save(writer);
+            doc.Save(xmlWriter);
         }
 
-        return sb.ToString();
+        return writer.ToString();
+    }
+
+    private static Encoding ResolveDeclaredEncoding(string? encodingName)
+    {
+        if (!string.IsNullOrWhiteSpace(encodingName))
+        {
+            try
+            {
+                return Encoding.GetEncoding(encodingName.Trim());
+            }
+            catch
+            {
+                // Fall back to UTF-8 below.
+            }
+        }
+
+        return new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+    }
+
+    private sealed class EncodedStringWriter(Encoding encoding) : StringWriter
+    {
+        public override Encoding Encoding => encoding;
     }
 
     private static XmlTreeNode BuildElementNode(
@@ -175,6 +209,11 @@ public static class XmlViewerService
         ref int elementCount,
         ref int attributeCount)
     {
+        if (depth > MaxTreeDepth)
+        {
+            throw new InvalidOperationException($"XML iç içe derinlik sınırı ({MaxTreeDepth}) aşıldı.");
+        }
+
         elementCount++;
 
         string displayName = GetQualifiedName(element);
@@ -199,6 +238,7 @@ public static class XmlViewerService
 
         var nameSeen = new Dictionary<string, int>(StringComparer.Ordinal);
         var children = new ObservableCollection<XmlTreeNode>();
+        bool hasMixedNonTextChildren = childElements.Count > 0 || element.Nodes().OfType<XCData>().Any();
 
         foreach (XNode node in element.Nodes())
         {
@@ -236,11 +276,23 @@ public static class XmlViewerService
                         IsExpanded = false
                     });
                     break;
+
+                case XText textNode when hasMixedNonTextChildren && !string.IsNullOrWhiteSpace(textNode.Value):
+                    children.Add(new XmlTreeNode
+                    {
+                        Kind = XmlTreeNodeKind.CData,
+                        Name = "#text",
+                        Value = textNode.Value.Trim(),
+                        XPath = $"{currentXPath}/text()",
+                        RawXml = textNode.Value,
+                        IsExpanded = false
+                    });
+                    break;
             }
         }
 
         string? leafValue = null;
-        if (childElements.Count == 0 && !element.Nodes().OfType<XCData>().Any())
+        if (!hasMixedNonTextChildren)
         {
             string text = element.Value;
             if (!string.IsNullOrEmpty(text))
@@ -249,13 +301,14 @@ public static class XmlViewerService
             }
         }
 
+        XElement capturedElement = element;
         return new XmlTreeNode
         {
             Kind = XmlTreeNodeKind.Element,
             Name = displayName,
             Value = leafValue,
             XPath = currentXPath,
-            RawXml = element.ToString(SaveOptions.None),
+            RawXmlFactory = () => capturedElement.ToString(SaveOptions.None),
             Attributes = attributes,
             Children = children,
             IsExpanded = depth < 3

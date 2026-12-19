@@ -1,8 +1,15 @@
 using System.Windows;
 using System.Windows.Input;
 using Shortcut.Core;
+using Shortcut.Tools.ColorPicker;
 using Shortcut.Tools.HtmlViewer;
+using Shortcut.Tools.JsonViewer;
+using Shortcut.Tools.LiveMagnifier;
 using Shortcut.Tools.PasswordGenerator;
+using Shortcut.Tools.PresentationPointer;
+using Shortcut.Tools.ScreenCapture;
+using Shortcut.Tools.ScreenRuler;
+using Shortcut.Tools.TextExpander;
 using Shortcut.Tools.XmlViewer;
 using Shortcut.UI;
 
@@ -20,6 +27,7 @@ public partial class App : Application
     private EventWaitHandle? _wakeHubEvent;
     private CancellationTokenSource? _wakeListenerCts;
     private HotkeyManager? _hotkeyManager;
+    private TextExpanderEngine? _textExpanderEngine;
     private HubWindow? _hubWindow;
     private PopupHostWindow? _popupHost;
     private ChordHintWindow? _chordHintWindow;
@@ -60,10 +68,19 @@ public partial class App : Application
         var settingsService = new SettingsService();
         AppSettings settings = settingsService.Load();
 
+        _textExpanderEngine = new TextExpanderEngine(settings, settingsService, Dispatcher);
+
         var registry = new ToolRegistry();
         registry.Register(new PasswordGeneratorTool(settings, settingsService));
+        registry.Register(new TextExpanderTool(settings, settingsService, _textExpanderEngine));
+        registry.Register(new ColorPickerTool(settings, settingsService));
+        registry.Register(new ScreenRulerTool());
+        registry.Register(new ScreenCaptureTool());
+        registry.Register(new PresentationPointerTool());
+        registry.Register(new LiveMagnifierTool());
         registry.Register(new XmlViewerTool());
         registry.Register(new HtmlViewerTool());
+        registry.Register(new JsonViewerTool());
 
         _popupHost = new PopupHostWindow();
         _chordHintWindow = new ChordHintWindow();
@@ -106,10 +123,9 @@ public partial class App : Application
         }
 
         _trayIconManager = new TrayIconManager(
-            registry.Tools,
             HubHotkey,
             onOpenHub: () => Dispatcher.Invoke(() => ToggleHub(fromTrayClick: true)),
-            onOpenTool: tool => Dispatcher.Invoke(() => ActivateTool(tool, fromTrayClick: false)),
+            onOpenSettings: () => Dispatcher.Invoke(OpenSettings),
             onExit: () => Dispatcher.Invoke(Shutdown));
 
         if (failedHotkeys.Count > 0)
@@ -141,11 +157,18 @@ public partial class App : Application
                 int signaled = WaitHandle.WaitAny(handles);
                 if (signaled == 0 && !token.IsCancellationRequested)
                 {
-                    Dispatcher.Invoke(() =>
+                    try
                     {
-                        _popupHost?.RequestClose();
-                        _hubWindow?.ShowHub();
-                    });
+                        Dispatcher.Invoke(() =>
+                        {
+                            _popupHost?.RequestClose();
+                            _hubWindow?.ShowHub();
+                        });
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        // App shutting down.
+                    }
                 }
             }
         }, token);
@@ -167,9 +190,32 @@ public partial class App : Application
         _hubWindow.Toggle();
     }
 
-    private void ActivateTool(ITool tool, bool fromTrayClick)
+    private void OpenSettings()
     {
+        if (_hubWindow is null)
+        {
+            return;
+        }
+
+        _popupHost?.RequestClose();
+        _hubWindow.ShowHub(openSettings: true);
+    }
+
+    private async void ActivateTool(ITool tool, bool fromTrayClick)
+    {
+        bool hubWasVisible = _hubWindow?.IsVisible == true;
         _hubWindow?.Hide();
+
+        if (tool.PresentationMode == ToolPresentationMode.Direct)
+        {
+            if (hubWasVisible)
+            {
+                await Task.Delay(90);
+            }
+
+            tool.ExecuteDirect(DirectToolHost.Instance);
+            return;
+        }
 
         if (tool.PresentationMode == ToolPresentationMode.Window)
         {
@@ -196,14 +242,26 @@ public partial class App : Application
         _popupHost.ToggleTool(tool);
     }
 
+    private sealed class DirectToolHost : IToolHost
+    {
+        public static DirectToolHost Instance { get; } = new();
+        public void RequestClose() { }
+        public bool CopyText(string text) => ClipboardHelper.TrySetText(text);
+        public bool CopyTextAndClose(string text) => ClipboardHelper.TrySetText(text);
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
         _wakeListenerCts?.Cancel();
         _wakeListenerCts?.Dispose();
         _wakeHubEvent?.Dispose();
 
+        _textExpanderEngine?.Dispose();
         _hotkeyManager?.Dispose();
         _trayIconManager?.Dispose();
+        PinnedSnipWindow.CloseAll();
+        PresentationPointerTool.CloseSession();
+        LiveMagnifierTool.CloseSession();
         _chordHintWindow?.CloseForShutdown();
         _hubWindow?.CloseForShutdown();
         _popupHost?.CloseForShutdown();

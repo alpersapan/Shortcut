@@ -1,0 +1,81 @@
+<Window x:Class="Shortcut.Tools.PresentationPointer.PresentationCanvasWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        UseLayoutRounding="True"
+        SourceInitialized="Window_SourceInitialized"
+        MouseLeftButtonDown="Window_MouseLeftButtonDown"
+        MouseMove="Window_MouseMove"
+        MouseLeftButtonUp="Window_MouseLeftButtonUp"
+        MouseRightButtonDown="Window_MouseRightButtonDown"
+        PreviewKeyDown="Window_PreviewKeyDown"
+        Closed="Window_Closed">
+
+    <Canvas x:Name="RootCanvas" Background="Transparent">
+        <!-- Hold-Ctrl Pulsing Beacon (KeyPing mode) -->
+        <Grid x:Name="BeaconOverlay"
+              Visibility="Collapsed"
+              Width="112"
+              Height="112"
+              IsHitTestVisible="False">
+            <!-- Outer dashed target ring -->
+            <Ellipse x:Name="BeaconOuterRing"
+                     Width="96"
+                     Height="96"
+                     Stroke="#FACC15"
+                     StrokeThickness="2.5"
+                     StrokeDashArray="4,3"
+                     Fill="#1CFACC15"
+                     RenderTransformOrigin="0.5,0.5">
+                <Ellipse.RenderTransform>
+                    <ScaleTransform x:Name="BeaconPulseTransform" ScaleX="1" ScaleY="1" />
+                </Ellipse.RenderTransform>
+                <Ellipse.Effect>
+                    <DropShadowEffect x:Name="BeaconGlowEffect"
+                                      Color="#FACC15"
+                                      BlurRadius="18"
+                                      ShadowDepth="0"
+                                      Opacity="0.9" />
+                </Ellipse.Effect>
+            </Ellipse>
+
+            <!-- Inner crisp focus ring -->
+            <Ellipse x:Name="BeaconInnerRing"
+                     Width="44"
+                     Height="44"
+                     Stroke="#FACC15"
+                     StrokeThickness="3"
+                     Fill="#26FACC15" />
+        </Grid>
+
+        <!-- Always-On Cursor Halo Ring (HaloRipple mode) -->
+        <Ellipse x:Name="CursorHaloEllipse"
+                 Visibility="Collapsed"
+                 Width="42"
+                 Height="42"
+                 Stroke="#FACC15"
+                 StrokeThickness="3"
+                 Fill="#28FACC15"
+                 IsHitTestVisible="False">
+            <Ellipse.Effect>
+                <DropShadowEffect x:Name="HaloGlowEffect"
+                                  Color="#FACC15"
+                                  BlurRadius="14"
+                                  ShadowDepth="0"
+                                  Opacity="0.85" />
+            </Ellipse.Effect>
+        </Ellipse>
+
+        <!-- Dynamic Sonar Pings & Click Ripples Layer -->
+        <Canvas x:Name="RippleLayer" IsHitTestVisible="False" />
+
+        <!-- Laser Pen Ink Layer -->
+        <Canvas x:Name="LaserLayer" IsHitTestVisible="False" />
+    </Canvas>
+</Window>

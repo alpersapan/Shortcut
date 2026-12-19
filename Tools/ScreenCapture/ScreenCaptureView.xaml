@@ -1,0 +1,582 @@
+<UserControl x:Class="Shortcut.Tools.ScreenCapture.ScreenCaptureView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="True"
+             Background="#151820"
+             AllowDrop="True"
+             PreviewDragOver="UserControl_PreviewDragOver"
+             Drop="UserControl_Drop">
+
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="PanelSurfaceBrush" Color="#1B1F2A" />
+        <SolidColorBrush x:Key="PanelBorderBrush" Color="#2C3140" />
+        <SolidColorBrush x:Key="PrimaryTextBrush" Color="#F3F4F6" />
+        <SolidColorBrush x:Key="SecondaryTextBrush" Color="#9CA3AF" />
+        <SolidColorBrush x:Key="AccentBrush" Color="#A78BFA" />
+
+        <DrawingBrush x:Key="CheckerboardBrush" TileMode="Tile" Viewport="0,0,16,16" ViewportUnits="Absolute">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="#181C26">
+                        <GeometryDrawing.Geometry>
+                            <RectangleGeometry Rect="0,0,16,16" />
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#1F2432">
+                        <GeometryDrawing.Geometry>
+                            <GeometryGroup>
+                                <RectangleGeometry Rect="0,0,8,8" />
+                                <RectangleGeometry Rect="8,8,8,8" />
+                            </GeometryGroup>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+
+        <Style x:Key="ToolbarButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#232735" />
+            <Setter Property="Foreground" Value="#E5E7EB" />
+            <Setter Property="BorderBrush" Value="#343A4C" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Height" Value="29" />
+            <Setter Property="Padding" Value="9,0" />
+            <Setter Property="Margin" Value="0,0,5,0" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Border"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#2E3446" />
+                                <Setter TargetName="Border" Property="BorderBrush" Value="#4B556E" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#1E222E" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PrimarySnipButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#7C5CFC" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Height" Value="29" />
+            <Setter Property="Padding" Value="11,0" />
+            <Setter Property="Margin" Value="0,0,5,0" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Border"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#8E72FF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#6948EB" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ToolPillRadioStyle" TargetType="RadioButton">
+            <Setter Property="Background" Value="#222634" />
+            <Setter Property="Foreground" Value="#9CA3AF" />
+            <Setter Property="BorderBrush" Value="#32384A" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Border"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#342659" />
+                                <Setter TargetName="Border" Property="BorderBrush" Value="#A78BFA" />
+                                <Setter Property="Foreground" Value="#EDE9FE" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="BorderBrush" Value="#5C647A" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ColorDotRadioStyle" TargetType="RadioButton">
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Height" Value="20" />
+            <Setter Property="Margin" Value="0,0,5,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="OuterRing"
+                                Width="20"
+                                Height="20"
+                                CornerRadius="10"
+                                BorderBrush="Transparent"
+                                BorderThickness="2"
+                                Padding="1">
+                            <Ellipse Fill="{TemplateBinding Background}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="OuterRing" Property="BorderBrush" Value="White" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SwitchCheckBoxStyle" TargetType="CheckBox">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Border x:Name="Track"
+                                Width="36"
+                                Height="19"
+                                CornerRadius="10"
+                                Background="#32384A"
+                                Padding="2">
+                            <Ellipse x:Name="Thumb"
+                                     Width="15"
+                                     Height="15"
+                                     Fill="#D1D5DB"
+                                     HorizontalAlignment="Left" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="#7C5CFC" />
+                                <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
+                                <Setter TargetName="Thumb" Property="Fill" Value="White" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="FormatSmallRadioStyle" TargetType="RadioButton" BasedOn="{StaticResource ToolPillRadioStyle}">
+            <Setter Property="Height" Value="25" />
+            <Setter Property="Padding" Value="9,0" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Margin" Value="0,0,5,5" />
+        </Style>
+
+        <Style x:Key="ScaleSmallBtnStyle" TargetType="Button" BasedOn="{StaticResource ToolbarButtonStyle}">
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Padding" Value="7,0" />
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+        </Style>
+
+        <Style x:Key="ExportActionBtnStyle" TargetType="Button" BasedOn="{StaticResource ToolbarButtonStyle}">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="28" />
+        </Grid.RowDefinitions>
+
+        <!-- Row 0: Capture Toolbar -->
+        <Border Grid.Row="0"
+                Background="#181C25"
+                BorderBrush="{StaticResource PanelBorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="12,7">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <WrapPanel Grid.Column="0" VerticalAlignment="Center">
+                    <Button x:Name="RegionSnipButton"
+                            Style="{StaticResource PrimarySnipButtonStyle}"
+                            Content="✂  Bölge Seç (N)"
+                            ToolTip="Ekrandan sürükleyerek alan yakala"
+                            Click="RegionSnipButton_Click" />
+                    <Button x:Name="FullScreenButton"
+                            Style="{StaticResource ToolbarButtonStyle}"
+                            Content="🖥 Tam Ekran"
+                            ToolTip="Tüm ekranı yakala"
+                            Click="FullScreenButton_Click" />
+                    <Button x:Name="DelaySnipButton"
+                            Style="{StaticResource ToolbarButtonStyle}"
+                            Content="⏱ 3 sn Gecikmeli"
+                            ToolTip="3 saniye sonra bölge seçimi açar (açılır menüler için ideal)"
+                            Click="DelaySnipButton_Click" />
+
+                    <Rectangle Width="1" Height="18" Fill="#2E3446" Margin="4,0,9,0" VerticalAlignment="Center" />
+
+                    <Button Style="{StaticResource ToolbarButtonStyle}"
+                            Content="📋 Yapıştır"
+                            ToolTip="Panodaki görseli yapıştır (Ctrl+V)"
+                            Click="PasteClipboardButton_Click" />
+                    <Button Style="{StaticResource ToolbarButtonStyle}"
+                            Content="📂 Aç..."
+                            ToolTip="Bilgisayardan görsel aç"
+                            Click="OpenFileButton_Click" />
+                </WrapPanel>
+
+                <Button x:Name="PinButton"
+                        Grid.Column="1"
+                        Style="{StaticResource ToolbarButtonStyle}"
+                        Margin="0"
+                        IsEnabled="False"
+                        Content="📌 Ekrana Sabitle"
+                        ToolTip="Alıntıyı her zaman üstte duran yüzen kart olarak ekrana sabitle"
+                        Click="PinButton_Click" />
+            </Grid>
+        </Border>
+
+        <!-- Row 1: Annotation & Drawing Toolbar -->
+        <Border Grid.Row="1"
+                Background="#161922"
+                BorderBrush="{StaticResource PanelBorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="12,6">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <WrapPanel Grid.Column="0" VerticalAlignment="Center">
+                    <RadioButton x:Name="ToolPixelateRadio" GroupName="DrawTool" Style="{StaticResource ToolPillRadioStyle}" Content="🔒 Sansür" IsChecked="True" ToolTip="Sürüklenen alanı piksel mozaik ile sansürle" />
+                    <RadioButton x:Name="ToolArrowRadio" GroupName="DrawTool" Style="{StaticResource ToolPillRadioStyle}" Content="↗ Ok" ToolTip="Ok çiz" />
+                    <RadioButton x:Name="ToolRectRadio" GroupName="DrawTool" Style="{StaticResource ToolPillRadioStyle}" Content="▢ Kutu" ToolTip="Dikdörtgen çerçeve çiz" />
+                    <RadioButton x:Name="ToolHighlightRadio" GroupName="DrawTool" Style="{StaticResource ToolPillRadioStyle}" Content="🖍 Vurgu" ToolTip="Yarı saydam fosforlu vurgu" />
+                    <RadioButton x:Name="ToolStepRadio" GroupName="DrawTool" Style="{StaticResource ToolPillRadioStyle}" Content="① Adım" ToolTip="Tıkladıkça otomatik artan numaralı adım rozeti koy" />
+                    <RadioButton x:Name="ToolTextRadio" GroupName="DrawTool" Style="{StaticResource ToolPillRadioStyle}" Content="T Metin" ToolTip="Görsel üzerine etiket metni ekle" />
+
+                    <Rectangle Width="1" Height="18" Fill="#2E3446" Margin="5,0,9,0" VerticalAlignment="Center" />
+
+                    <!-- Annotation Colors -->
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0">
+                        <RadioButton x:Name="ColorRedRadio" GroupName="DrawColor" Style="{StaticResource ColorDotRadioStyle}" Background="#EF4444" IsChecked="True" ToolTip="Kırmızı" />
+                        <RadioButton x:Name="ColorYellowRadio" GroupName="DrawColor" Style="{StaticResource ColorDotRadioStyle}" Background="#FACC15" ToolTip="Sarı" />
+                        <RadioButton x:Name="ColorBlueRadio" GroupName="DrawColor" Style="{StaticResource ColorDotRadioStyle}" Background="#38BDF8" ToolTip="Mavi" />
+                        <RadioButton x:Name="ColorGreenRadio" GroupName="DrawColor" Style="{StaticResource ColorDotRadioStyle}" Background="#4ADE80" ToolTip="Yeşil" />
+                        <RadioButton x:Name="ColorWhiteRadio" GroupName="DrawColor" Style="{StaticResource ColorDotRadioStyle}" Background="#F9FAFB" ToolTip="Beyaz" />
+                    </StackPanel>
+                </WrapPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="UndoButton"
+                            Style="{StaticResource ToolbarButtonStyle}"
+                            Height="27"
+                            IsEnabled="False"
+                            Content="↶ Geri Al"
+                            ToolTip="Son çizimi geri al (Ctrl+Z)"
+                            Click="UndoButton_Click" />
+                    <Button x:Name="ClearAnnotationsButton"
+                            Style="{StaticResource ToolbarButtonStyle}"
+                            Height="27"
+                            Margin="0"
+                            IsEnabled="False"
+                            Content="Çizimleri Temizle"
+                            Click="ClearAnnotationsButton_Click" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Row 2: Main Workspace (Canvas + Right Export Panel) -->
+        <Grid Grid.Row="2" Margin="10,10,10,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="420" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="264" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left: Interactive Annotated Image Canvas -->
+            <Border Grid.Column="0"
+                    Background="{StaticResource CheckerboardBrush}"
+                    BorderBrush="{StaticResource PanelBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    ClipToBounds="True">
+                <Grid Margin="12">
+                    <!-- Centered container matching image aspect bounds for 1:1 mouse drawing -->
+                    <Grid x:Name="ImageStageGrid"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"
+                          Cursor="Cross"
+                          MouseLeftButtonDown="ImageStage_MouseLeftButtonDown"
+                          MouseMove="ImageStage_MouseMove"
+                          MouseLeftButtonUp="ImageStage_MouseLeftButtonUp">
+                        <Image x:Name="PreviewImage"
+                               Stretch="Uniform"
+                               RenderOptions.BitmapScalingMode="HighQuality" />
+
+                        <Canvas x:Name="DrawingOverlayCanvas"
+                                IsHitTestVisible="False">
+                            <Border x:Name="LiveRectPreview"
+                                    Visibility="Collapsed"
+                                    BorderBrush="#A78BFA"
+                                    BorderThickness="2"
+                                    Background="#2A7C5CFC" />
+                            <Line x:Name="LiveArrowPreview"
+                                  Visibility="Collapsed"
+                                  Stroke="#EF4444"
+                                  StrokeThickness="3"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Triangle" />
+                        </Canvas>
+                    </Grid>
+
+                    <!-- Inline Text Callout Input Popup -->
+                    <Border x:Name="InlineTextPrompt"
+                            Visibility="Collapsed"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Background="#F21B1E26"
+                            BorderBrush="#A78BFA"
+                            BorderThickness="1.5"
+                            CornerRadius="8"
+                            Padding="10,8">
+                        <Border.Effect>
+                            <DropShadowEffect Color="#000000" BlurRadius="16" ShadowDepth="3" Opacity="0.6" />
+                        </Border.Effect>
+                        <StackPanel Width="240">
+                            <TextBlock Text="Etiket metni (Enter: Ekle • Esc: İptal)"
+                                       Foreground="#9CA3AF"
+                                       FontSize="10.5"
+                                       Margin="0,0,0,5" />
+                            <Border Background="#13161E" BorderBrush="#343A4C" BorderThickness="1" CornerRadius="5" Height="28">
+                                <TextBox x:Name="InlineTextBox"
+                                         Background="Transparent"
+                                         Foreground="#F9FAFB"
+                                         CaretBrush="#A78BFA"
+                                         BorderThickness="0"
+                                         Padding="7,0"
+                                         VerticalContentAlignment="Center"
+                                         FontSize="12.5"
+                                         PreviewKeyDown="InlineTextBox_PreviewKeyDown" />
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Empty State Prompt -->
+                    <StackPanel x:Name="EmptyStatePanel"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                IsHitTestVisible="False">
+                        <TextBlock Text="✂"
+                                   FontSize="34"
+                                   Foreground="#7C5CFC"
+                                   HorizontalAlignment="Center"
+                                   Margin="0,0,0,8" />
+                        <TextBlock Text="Yeni bir ekran alıntısı alın"
+                                   Foreground="#D1D5DB"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock Text="N tuşuna basın, bir görsel sürükleyip bırakın veya Ctrl+V ile yapıştırın."
+                                   Foreground="#6B7280"
+                                   FontSize="12"
+                                   HorizontalAlignment="Center"
+                                   Margin="0,5,0,0" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Right: Beautify + Export / Compress Panel -->
+            <Border Grid.Column="2"
+                    Background="{StaticResource PanelSurfaceBrush}"
+                    BorderBrush="{StaticResource PanelBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="12,11">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <!-- Presentation Frame (Beautify) -->
+                        <Grid Margin="0,0,0,8">
+                            <StackPanel>
+                                <TextBlock Text="✨ Sunum Çerçevesi"
+                                           Foreground="#F3F4F6"
+                                           FontSize="12"
+                                           FontWeight="SemiBold" />
+                                <TextBlock Text="Yuvarlatılmış köşe, gölge ve arka plan"
+                                           Foreground="#7D8599"
+                                           FontSize="10.5"
+                                           Margin="0,1,0,0" />
+                            </StackPanel>
+                            <CheckBox x:Name="BeautifyCheckBox"
+                                      Style="{StaticResource SwitchCheckBoxStyle}"
+                                      HorizontalAlignment="Right"
+                                      Click="BeautifyCheckBox_Click" />
+                        </Grid>
+
+                        <WrapPanel x:Name="BeautifyThemesPanel" Visibility="Collapsed" Margin="0,2,0,10">
+                            <RadioButton x:Name="ThemeMidnightRadio" GroupName="BeautifyTheme" Style="{StaticResource FormatSmallRadioStyle}" Content="Gece" IsChecked="True" Checked="BeautifyTheme_Checked" />
+                            <RadioButton x:Name="ThemeOceanRadio" GroupName="BeautifyTheme" Style="{StaticResource FormatSmallRadioStyle}" Content="Okyanus" Checked="BeautifyTheme_Checked" />
+                            <RadioButton x:Name="ThemeSunsetRadio" GroupName="BeautifyTheme" Style="{StaticResource FormatSmallRadioStyle}" Content="Gün Batımı" Checked="BeautifyTheme_Checked" />
+                            <RadioButton x:Name="ThemeEmeraldRadio" GroupName="BeautifyTheme" Style="{StaticResource FormatSmallRadioStyle}" Content="Zümrüt" Checked="BeautifyTheme_Checked" />
+                            <RadioButton x:Name="ThemeLightRadio" GroupName="BeautifyTheme" Style="{StaticResource FormatSmallRadioStyle}" Content="Açık" Checked="BeautifyTheme_Checked" />
+                        </WrapPanel>
+
+                        <Separator Background="#2C3140" Margin="0,2,0,10" />
+
+                        <!-- Export Format -->
+                        <TextBlock Text="Çıktı Formatı"
+                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                   FontSize="11.5"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,6" />
+                        <WrapPanel Margin="0,0,0,8">
+                            <RadioButton x:Name="FormatPngRadio" GroupName="ExportFormat" Style="{StaticResource FormatSmallRadioStyle}" Content="PNG" IsChecked="True" Checked="ExportFormat_Checked" />
+                            <RadioButton x:Name="FormatJpgRadio" GroupName="ExportFormat" Style="{StaticResource FormatSmallRadioStyle}" Content="JPG" Checked="ExportFormat_Checked" />
+                            <RadioButton x:Name="FormatIcoRadio" GroupName="ExportFormat" Style="{StaticResource FormatSmallRadioStyle}" Content="ICO" Checked="ExportFormat_Checked" />
+                            <RadioButton x:Name="FormatBmpRadio" GroupName="ExportFormat" Style="{StaticResource FormatSmallRadioStyle}" Content="BMP" Checked="ExportFormat_Checked" />
+                        </WrapPanel>
+
+                        <!-- JPEG Quality -->
+                        <StackPanel x:Name="QualityPanel" Visibility="Collapsed" Margin="0,0,0,8">
+                            <Grid Margin="0,0,0,2">
+                                <TextBlock Text="JPG Kalitesi" Foreground="#8B93A7" FontSize="11" />
+                                <TextBlock x:Name="QualityValueText" Text="88%" Foreground="#EDE9FE" FontFamily="Cascadia Mono, Consolas" FontSize="11" HorizontalAlignment="Right" />
+                            </Grid>
+                            <Slider x:Name="QualitySlider" Minimum="10" Maximum="100" Value="88" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="QualitySlider_ValueChanged" />
+                        </StackPanel>
+
+                        <!-- Quick Scale -->
+                        <StackPanel x:Name="ScalePanel" Margin="0,0,0,10">
+                            <TextBlock Text="Ölçek (Boyut Küçült)" Foreground="#8B93A7" FontSize="11" Margin="0,0,0,5" />
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource ScaleSmallBtnStyle}" Content="%100" Tag="100" Click="ScalePreset_Click" />
+                                <Button Style="{StaticResource ScaleSmallBtnStyle}" Content="%75" Tag="75" Click="ScalePreset_Click" />
+                                <Button Style="{StaticResource ScaleSmallBtnStyle}" Content="%50" Tag="50" Click="ScalePreset_Click" />
+                                <Button Style="{StaticResource ScaleSmallBtnStyle}" Content="%25" Tag="25" Click="ScalePreset_Click" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- Output Info Card -->
+                        <Border Background="#151820"
+                                BorderBrush="#2C3140"
+                                BorderThickness="1"
+                                CornerRadius="7"
+                                Padding="9,7"
+                                Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock x:Name="OutputDimensionsText"
+                                           Text="Henüz görsel yok"
+                                           Foreground="#D1D5DB"
+                                           FontFamily="Cascadia Mono, Consolas"
+                                           FontSize="11" />
+                                <TextBlock x:Name="OutputSizeText"
+                                           Text="—"
+                                           Foreground="#8B93A7"
+                                           FontFamily="Cascadia Mono, Consolas"
+                                           FontSize="10.5"
+                                           Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Primary Export Actions -->
+                        <Button x:Name="CopyImageButton"
+                                Style="{StaticResource PrimarySnipButtonStyle}"
+                                Height="34"
+                                Margin="0,0,0,7"
+                                IsEnabled="False"
+                                Content="📋  Görseli Kopyala (Ctrl+C)"
+                                Click="CopyImageButton_Click" />
+
+                        <Button x:Name="SaveButton"
+                                Style="{StaticResource ExportActionBtnStyle}"
+                                Margin="0,0,0,7"
+                                IsEnabled="False"
+                                Content="💾  Kaydet... (Ctrl+S)"
+                                Click="SaveButton_Click" />
+
+                        <Button x:Name="CopyBase64Button"
+                                Style="{StaticResource ExportActionBtnStyle}"
+                                IsEnabled="False"
+                                Content="Base64 Data URI Kopyala"
+                                Click="CopyBase64Button_Click" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+
+        <!-- Row 3: Status Footer -->
+        <Border Grid.Row="3"
+                Background="#181C25"
+                BorderBrush="{StaticResource PanelBorderBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="12,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock x:Name="FeedbackText"
+                           Grid.Column="0"
+                           Foreground="#4ADE80"
+                           FontSize="11.5"
+                           FontWeight="Medium"
+                           VerticalAlignment="Center" />
+
+                <TextBlock Grid.Column="1"
+                           Text="N: Yeni Alıntı • Ctrl+Z: Geri Al • Ctrl+C: Kopyala • Ctrl+S: Kaydet"
+                           Foreground="#6B7280"
+                           FontSize="10.5"
+                           VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
+

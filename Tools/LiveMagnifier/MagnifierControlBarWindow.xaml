@@ -1,0 +1,209 @@
+<Window x:Class="Shortcut.Tools.LiveMagnifier.MagnifierControlBarWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        SizeToContent="WidthAndHeight"
+        UseLayoutRounding="True"
+        PreviewKeyDown="Window_PreviewKeyDown">
+
+    <Window.Resources>
+        <Style x:Key="PillRadioStyle" TargetType="RadioButton">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#9CA3AF" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Border"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#1E3A5F" />
+                                <Setter Property="Foreground" Value="#E0F2FE" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="#F9FAFB" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="BarBtnStyle" TargetType="Button">
+            <Setter Property="Background" Value="#252A38" />
+            <Setter Property="Foreground" Value="#E5E7EB" />
+            <Setter Property="BorderBrush" Value="#353C50" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Height" Value="25" />
+            <Setter Property="MinWidth" Value="25" />
+            <Setter Property="Padding" Value="7,0" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Border"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#31384B" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="BarToggleStyle" TargetType="ToggleButton">
+            <Setter Property="Background" Value="#252A38" />
+            <Setter Property="Foreground" Value="#9CA3AF" />
+            <Setter Property="BorderBrush" Value="#353C50" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Height" Value="25" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Border"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#1E3A5F" />
+                                <Setter TargetName="Border" Property="BorderBrush" Value="#38BDF8" />
+                                <Setter Property="Foreground" Value="#E0F2FE" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border Margin="10"
+            Background="#F21B1E26"
+            BorderBrush="#3A4154"
+            BorderThickness="1"
+            CornerRadius="11"
+            Padding="8,6">
+        <Border.Effect>
+            <DropShadowEffect Color="#000000" BlurRadius="18" ShadowDepth="3" Opacity="0.6" />
+        </Border.Effect>
+
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <!-- Drag Grip -->
+            <Border Background="Transparent"
+                    Cursor="SizeAll"
+                    Padding="4,4,8,4"
+                    ToolTip="Çubuğu taşımak için sürükleyin"
+                    MouseLeftButtonDown="DragHandle_MouseLeftButtonDown">
+                <TextBlock Text="⋮⋮"
+                           Foreground="#6B7280"
+                           FontSize="12"
+                           FontWeight="Bold"
+                           VerticalAlignment="Center" />
+            </Border>
+
+            <TextBlock Text="🔍 Mercek"
+                       Foreground="#E0F2FE"
+                       FontSize="11.5"
+                       FontWeight="SemiBold"
+                       VerticalAlignment="Center"
+                       Margin="0,0,8,0" />
+
+            <!-- Zoom Stepper + Quick Presets -->
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                <Button Style="{StaticResource BarBtnStyle}" Content="−" ToolTip="Uzaklaştır" Click="ZoomOut_Click" />
+                <TextBlock x:Name="ZoomValueText"
+                           Text="3.0x"
+                           Foreground="#F9FAFB"
+                           FontFamily="Cascadia Mono, Consolas"
+                           FontSize="11"
+                           FontWeight="SemiBold"
+                           Width="38"
+                           TextAlignment="Center"
+                           VerticalAlignment="Center" />
+                <Button Style="{StaticResource BarBtnStyle}" Content="+" ToolTip="Yakınlaştır" Click="ZoomIn_Click" />
+                <Button Style="{StaticResource BarBtnStyle}" Content="2x" Margin="4,0,0,0" Tag="2" Click="ZoomPreset_Click" />
+                <Button Style="{StaticResource BarBtnStyle}" Content="4x" Margin="3,0,0,0" Tag="4" Click="ZoomPreset_Click" />
+                <Button Style="{StaticResource BarBtnStyle}" Content="8x" Margin="3,0,0,0" Tag="8" Click="ZoomPreset_Click" />
+            </StackPanel>
+
+            <!-- Shape Selector -->
+            <Border Background="#13161E"
+                    BorderBrush="#2C3140"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="2"
+                    Margin="0,0,8,0">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="CircleRadio" GroupName="LensShape" Style="{StaticResource PillRadioStyle}" Content="⚪" ToolTip="Yuvarlak mercek" IsChecked="True" Checked="ShapeRadio_Checked" />
+                    <RadioButton x:Name="SquareRadio" GroupName="LensShape" Style="{StaticResource PillRadioStyle}" Content="▢" ToolTip="Kare mercek" Checked="ShapeRadio_Checked" />
+                </StackPanel>
+            </Border>
+
+            <!-- Lens Size Selector -->
+            <Border Background="#13161E"
+                    BorderBrush="#2C3140"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="2"
+                    Margin="0,0,8,0">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="SizeSmallRadio" GroupName="LensSize" Style="{StaticResource PillRadioStyle}" Content="K" ToolTip="Küçük (200 px)" Tag="200" Checked="SizeRadio_Checked" />
+                    <RadioButton x:Name="SizeMediumRadio" GroupName="LensSize" Style="{StaticResource PillRadioStyle}" Content="O" ToolTip="Orta (260 px)" Tag="260" IsChecked="True" Checked="SizeRadio_Checked" />
+                    <RadioButton x:Name="SizeLargeRadio" GroupName="LensSize" Style="{StaticResource PillRadioStyle}" Content="B" ToolTip="Büyük (350 px)" Tag="350" Checked="SizeRadio_Checked" />
+                </StackPanel>
+            </Border>
+
+            <!-- Pixel Mode & Freeze -->
+            <ToggleButton x:Name="PixelModeToggle"
+                          Style="{StaticResource BarToggleStyle}"
+                          Content="Piksel"
+                          ToolTip="Keskin piksel ızgarası ve hedef artısı"
+                          Margin="0,0,5,0"
+                          Click="PixelModeToggle_Click" />
+
+            <ToggleButton x:Name="FreezeToggle"
+                          Style="{StaticResource BarToggleStyle}"
+                          Content="❄ Dondur (Ctrl)"
+                          ToolTip="Merceği fareyi oynatmadan dondurmak için Ctrl'a dokunun veya Orta Tık yapın"
+                          Margin="0,0,7,0"
+                          Click="FreezeToggle_Click" />
+
+            <!-- Close -->
+            <Button Style="{StaticResource BarBtnStyle}"
+                    Content="✕"
+                    ToolTip="Merceği kapat (Ctrl + Alt + M)"
+                    Click="CloseButton_Click" />
+        </StackPanel>
+    </Border>
+</Window>
+

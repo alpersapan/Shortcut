@@ -24,11 +24,25 @@ public sealed class HtmlTreeNode : INotifyPropertyChanged
     private bool _isMatch;
     private bool _isVisible = true;
 
+    private string? _rawHtml;
+    private Func<string>? _rawHtmlFactory;
+
     public HtmlTreeNodeKind Kind { get; init; }
     public string Name { get; init; } = string.Empty;
     public string? Value { get; set; }
     public string CssSelector { get; set; } = string.Empty;
-    public string RawHtml { get; set; } = string.Empty;
+
+    public string RawHtml
+    {
+        get => _rawHtml ??= _rawHtmlFactory?.Invoke() ?? string.Empty;
+        set => _rawHtml = value;
+    }
+
+    internal Func<string>? RawHtmlFactory
+    {
+        set => _rawHtmlFactory = value;
+    }
+
     public bool IsVoidElement { get; init; }
     public IReadOnlyList<HtmlAttributeItem> Attributes { get; init; } = [];
     public ObservableCollection<HtmlTreeNode> Children { get; init; } = [];

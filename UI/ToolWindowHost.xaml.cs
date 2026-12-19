@@ -90,8 +90,30 @@ public partial class ToolWindowHost : Window, IToolHost
     private void CenterOnWorkArea()
     {
         Rect workArea = SystemParameters.WorkArea;
-        Left = workArea.Left + (workArea.Width - Width) / 2;
-        Top = workArea.Top + (workArea.Height - Height) / 2;
+
+        double maxW = Math.Max(320, workArea.Width - 24);
+        double maxH = Math.Max(240, workArea.Height - 24);
+
+        if (Width > maxW)
+        {
+            Width = maxW;
+            if (MinWidth > Width)
+            {
+                MinWidth = Width;
+            }
+        }
+
+        if (Height > maxH)
+        {
+            Height = maxH;
+            if (MinHeight > Height)
+            {
+                MinHeight = Height;
+            }
+        }
+
+        Left = Math.Max(workArea.Left, workArea.Left + (workArea.Width - Width) / 2);
+        Top = Math.Max(workArea.Top, workArea.Top + (workArea.Height - Height) / 2);
     }
 
     private void BringToForeground()

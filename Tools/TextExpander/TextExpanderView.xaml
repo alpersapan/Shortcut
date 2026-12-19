@@ -1,0 +1,586 @@
+<UserControl x:Class="Shortcut.Tools.TextExpander.TextExpanderView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="#151820">
+
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="PanelSurfaceBrush" Color="#1B1F2A" />
+        <SolidColorBrush x:Key="PanelBorderBrush" Color="#2C3140" />
+        <SolidColorBrush x:Key="PrimaryTextBrush" Color="#F3F4F6" />
+        <SolidColorBrush x:Key="SecondaryTextBrush" Color="#9CA3AF" />
+        <SolidColorBrush x:Key="AccentBrush" Color="#22D3EE" />
+
+        <Style x:Key="ToolbarButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#232735" />
+            <Setter Property="Foreground" Value="#E5E7EB" />
+            <Setter Property="BorderBrush" Value="#343A4C" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Border"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#2E3446" />
+                                <Setter TargetName="Border" Property="BorderBrush" Value="#4B556E" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#1E222E" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PrimaryAccentButtonStyle" TargetType="Button" BasedOn="{StaticResource ToolbarButtonStyle}">
+            <Setter Property="Background" Value="#154454" />
+            <Setter Property="BorderBrush" Value="#22D3EE" />
+            <Setter Property="Foreground" Value="#CFFAFE" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
+        <Style x:Key="VarChipButtonStyle" TargetType="Button" BasedOn="{StaticResource ToolbarButtonStyle}">
+            <Setter Property="Height" Value="25" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="Margin" Value="0,0,5,5" />
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="#67E8F9" />
+            <Setter Property="Background" Value="#182C36" />
+            <Setter Property="BorderBrush" Value="#255466" />
+        </Style>
+
+        <Style x:Key="DangerMiniButtonStyle" TargetType="Button" BasedOn="{StaticResource ToolbarButtonStyle}">
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Background" Value="#2E1B22" />
+            <Setter Property="BorderBrush" Value="#7F1D1D" />
+            <Setter Property="Foreground" Value="#FCA5A5" />
+            <Setter Property="Margin" Value="0" />
+        </Style>
+
+        <Style x:Key="SwitchCheckBoxStyle" TargetType="CheckBox">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Border x:Name="Track"
+                                Width="38"
+                                Height="20"
+                                CornerRadius="10"
+                                Background="#32384A"
+                                Padding="2">
+                            <Ellipse x:Name="Thumb"
+                                     Width="16"
+                                     Height="16"
+                                     Fill="#D1D5DB"
+                                     HorizontalAlignment="Left" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="#0891B2" />
+                                <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
+                                <Setter TargetName="Thumb" Property="Fill" Value="White" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ModeRadioStyle" TargetType="RadioButton">
+            <Setter Property="Background" Value="#232735" />
+            <Setter Property="Foreground" Value="#9CA3AF" />
+            <Setter Property="BorderBrush" Value="#343A4C" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Border"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#154454" />
+                                <Setter TargetName="Border" Property="BorderBrush" Value="#22D3EE" />
+                                <Setter Property="Foreground" Value="#CFFAFE" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SnippetListItemStyle" TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Margin" Value="0,0,0,5" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Card"
+                                Background="#212532"
+                                BorderBrush="#2E3446"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="10,8">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Card" Property="Background" Value="#282E3E" />
+                                <Setter TargetName="Card" Property="BorderBrush" Value="#46506B" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Card" Property="Background" Value="#173440" />
+                                <Setter TargetName="Card" Property="BorderBrush" Value="#22D3EE" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="28" />
+        </Grid.RowDefinitions>
+
+        <!-- Top Bar -->
+        <Border Grid.Row="0"
+                Background="#181C25"
+                BorderBrush="{StaticResource PanelBorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="12,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Master Enable Switch -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <CheckBox x:Name="MasterEnabledCheckBox"
+                              Style="{StaticResource SwitchCheckBoxStyle}"
+                              Click="MasterEnabledCheckBox_Click" />
+                    <TextBlock x:Name="MasterStatusText"
+                               Text="Genişletici Aktif"
+                               Foreground="#67E8F9"
+                               FontSize="12.5"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"
+                               Margin="8,0,14,0" />
+                </StackPanel>
+
+                <!-- Actions -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource PrimaryAccentButtonStyle}"
+                            Content="+ Yeni Kısa Kod"
+                            Click="AddSnippetButton_Click" />
+                    <Button Style="{StaticResource ToolbarButtonStyle}"
+                            Content="Dışa Aktar"
+                            ToolTip="Kısa kodları JSON olarak yedekle"
+                            Click="ExportButton_Click" />
+                    <Button Style="{StaticResource ToolbarButtonStyle}"
+                            Margin="0"
+                            Content="İçe Aktar"
+                            ToolTip="JSON dosyasından kısa kodları yükle"
+                            Click="ImportButton_Click" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Main Workspace -->
+        <Grid Grid.Row="1" Margin="10,10,10,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="265" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Pane: Searchable Snippets List -->
+            <Border Grid.Column="0"
+                    Background="{StaticResource PanelSurfaceBrush}"
+                    BorderBrush="{StaticResource PanelBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="9"
+                    Padding="8">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Search Box -->
+                    <Border Grid.Row="0"
+                            Background="#141720"
+                            BorderBrush="#303647"
+                            BorderThickness="1"
+                            CornerRadius="7"
+                            Height="30"
+                            Margin="0,0,0,8">
+                        <Grid>
+                            <TextBox x:Name="SearchTextBox"
+                                     Background="Transparent"
+                                     Foreground="#F3F4F6"
+                                     CaretBrush="#22D3EE"
+                                     BorderThickness="0"
+                                     Padding="8,0"
+                                     FontSize="12"
+                                     VerticalContentAlignment="Center"
+                                     GotKeyboardFocus="EditorBox_GotFocus"
+                                     LostKeyboardFocus="EditorBox_LostFocus"
+                                     TextChanged="SearchTextBox_TextChanged" />
+                            <TextBlock x:Name="SearchPlaceholder"
+                                       Text="Kısa kod ara..."
+                                       Foreground="#5D657A"
+                                       FontSize="11.5"
+                                       Margin="9,0,0,0"
+                                       VerticalAlignment="Center"
+                                       IsHitTestVisible="False" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Snippets List -->
+                    <ListBox x:Name="SnippetsListBox"
+                             Grid.Row="1"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.CanContentScroll="False"
+                             ItemContainerStyle="{StaticResource SnippetListItemStyle}"
+                             SelectionChanged="SnippetsListBox_SelectionChanged">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <Grid Grid.Row="0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <Ellipse Grid.Column="0"
+                                                 Width="7"
+                                                 Height="7"
+                                                 Fill="{Binding StatusDotBrush}"
+                                                 VerticalAlignment="Center"
+                                                 Margin="0,0,7,0" />
+
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding TriggerDisplay}"
+                                                   Foreground="#F3F4F6"
+                                                   FontFamily="Cascadia Mono, Consolas"
+                                                   FontSize="12.5"
+                                                   FontWeight="Bold"
+                                                   TextTrimming="CharacterEllipsis" />
+
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding UsageBadge}"
+                                                   Foreground="#6B7280"
+                                                   FontFamily="Cascadia Mono, Consolas"
+                                                   FontSize="10.5"
+                                                   VerticalAlignment="Center"
+                                                   Margin="6,0,0,0" />
+                                    </Grid>
+
+                                    <TextBlock Grid.Row="1"
+                                               Text="{Binding ContentPreview}"
+                                               Foreground="#8B93A7"
+                                               FontSize="11"
+                                               Margin="14,3,0,0"
+                                               TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+
+            <!-- Right Pane: Snippet Editor + Live Preview + Test Sandbox -->
+            <Border Grid.Column="2"
+                    Background="{StaticResource PanelSurfaceBrush}"
+                    BorderBrush="{StaticResource PanelBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="9"
+                    Padding="14,12">
+                <Grid>
+                    <!-- Empty Selection State -->
+                    <StackPanel x:Name="NoSelectionPanel"
+                                Visibility="Collapsed"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center">
+                        <TextBlock Text="Bir kısa kod seçin veya '+ Yeni Kısa Kod' ekleyin."
+                                   Foreground="#6B7280"
+                                   FontSize="12.5" />
+                    </StackPanel>
+
+                    <!-- Active Snippet Editor -->
+                    <Grid x:Name="EditorContainer">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Row 0: Trigger Input + Active Toggle + Delete -->
+                        <Grid Grid.Row="0" Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock Text="Kısa Kod (Tetikleyici — örn. ;mail, ;iban, ;slm)"
+                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                           FontSize="11"
+                                           Margin="0,0,0,4" />
+                                <Border Background="#13161E"
+                                        BorderBrush="#32384A"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        Height="32">
+                                    <TextBox x:Name="TriggerTextBox"
+                                             Background="Transparent"
+                                             Foreground="#67E8F9"
+                                             CaretBrush="#22D3EE"
+                                             BorderThickness="0"
+                                             Padding="9,0"
+                                             VerticalContentAlignment="Center"
+                                             FontFamily="Cascadia Mono, Consolas"
+                                             FontSize="13.5"
+                                             FontWeight="Bold"
+                                             GotKeyboardFocus="EditorBox_GotFocus"
+                                             LostKeyboardFocus="EditorBox_LostFocus"
+                                             TextChanged="SnippetField_Changed" />
+                                </Border>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Margin="0,0,10,4">
+                                <CheckBox x:Name="SnippetEnabledCheckBox"
+                                          Style="{StaticResource SwitchCheckBoxStyle}"
+                                          ToolTip="Bu kısa kodu aktif / pasif yap"
+                                          Click="SnippetEnabledCheckBox_Click" />
+                            </StackPanel>
+
+                            <Button Grid.Column="2"
+                                    Style="{StaticResource DangerMiniButtonStyle}"
+                                    Content="Sil"
+                                    VerticalAlignment="Bottom"
+                                    Margin="0,0,0,2"
+                                    Click="DeleteSnippetButton_Click" />
+                        </Grid>
+
+                        <!-- Row 1: Duplicate Warning Banner -->
+                        <Border x:Name="DuplicateWarningBanner"
+                                Grid.Row="1"
+                                Visibility="Collapsed"
+                                Background="#3B2B14"
+                                BorderBrush="#92400E"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="9,5"
+                                Margin="0,0,0,10">
+                            <TextBlock Text="⚠ Bu kısa kod zaten başka bir kayıtta kullanılıyor."
+                                       Foreground="#FDE68A"
+                                       FontSize="11" />
+                        </Border>
+
+                        <!-- Row 2: Trigger Mode Selector -->
+                        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,10">
+                            <TextBlock Text="Tetikleme:"
+                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                       FontSize="11.5"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,8,0" />
+                            <RadioButton x:Name="ModeDelimiterRadio"
+                                         GroupName="SnippetMode"
+                                         Style="{StaticResource ModeRadioStyle}"
+                                         Content="Boşluk / Tab sonrası (Önerilen)"
+                                         Checked="TriggerMode_Checked" />
+                            <RadioButton x:Name="ModeImmediateRadio"
+                                         GroupName="SnippetMode"
+                                         Style="{StaticResource ModeRadioStyle}"
+                                         Content="Anında (son harfte)"
+                                         Checked="TriggerMode_Checked" />
+                        </StackPanel>
+
+                        <!-- Row 3: Content TextBox -->
+                        <Grid Grid.Row="3" Margin="0,0,0,8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0"
+                                       Text="Genişleyecek Metin"
+                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                       FontSize="11"
+                                       Margin="0,0,0,4" />
+
+                            <Border Grid.Row="1"
+                                    Background="#13161E"
+                                    BorderBrush="#32384A"
+                                    BorderThickness="1"
+                                    CornerRadius="7">
+                                <TextBox x:Name="ContentTextBox"
+                                         Background="Transparent"
+                                         Foreground="#F3F4F6"
+                                         CaretBrush="#22D3EE"
+                                         BorderThickness="0"
+                                         Padding="10,8"
+                                         FontFamily="Cascadia Mono, Consolas"
+                                         FontSize="12.5"
+                                         AcceptsReturn="True"
+                                         TextWrapping="Wrap"
+                                         VerticalScrollBarVisibility="Auto"
+                                         GotKeyboardFocus="EditorBox_GotFocus"
+                                         LostKeyboardFocus="EditorBox_LostFocus"
+                                         TextChanged="SnippetField_Changed" />
+                            </Border>
+                        </Grid>
+
+                        <!-- Row 4: Dynamic Variable Insert Buttons -->
+                        <WrapPanel Grid.Row="4" Margin="0,0,0,8">
+                            <TextBlock Text="Değişken ekle:"
+                                       Foreground="#7D8599"
+                                       FontSize="11"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,8,5" />
+                            <Button Style="{StaticResource VarChipButtonStyle}" Content="+ {tarih}" Tag="{}{tarih}" ToolTip="Bugünün tarihi (18.12.2026)" Click="InsertVariable_Click" />
+                            <Button Style="{StaticResource VarChipButtonStyle}" Content="+ {saat}" Tag="{}{saat}" ToolTip="Şu anki saat (22:30)" Click="InsertVariable_Click" />
+                            <Button Style="{StaticResource VarChipButtonStyle}" Content="+ {pano}" Tag="{}{pano}" ToolTip="Panodaki metni ekler" Click="InsertVariable_Click" />
+                            <Button Style="{StaticResource VarChipButtonStyle}" Content="+ {imlec}" Tag="{}{imlec}" ToolTip="Yapıştırdıktan sonra imleci bu noktaya taşır" Click="InsertVariable_Click" />
+                            <Button Style="{StaticResource VarChipButtonStyle}" Content="+ {sifre}" Tag="{}{sifre}" ToolTip="Kriptografik güçlü şifre üretip ekler" Click="InsertVariable_Click" />
+                        </WrapPanel>
+
+                        <!-- Row 5: Live Resolved Preview -->
+                        <Border Grid.Row="5"
+                                Background="#151822"
+                                BorderBrush="#2A3040"
+                                BorderThickness="1"
+                                CornerRadius="7"
+                                Padding="10,7"
+                                Margin="0,0,0,9">
+                            <StackPanel>
+                                <TextBlock Text="Canlı Önizleme (│ işareti imlecin duracağı yeri gösterir)"
+                                           Foreground="#7D8599"
+                                           FontSize="10.5"
+                                           Margin="0,0,0,4" />
+                                <TextBlock x:Name="PreviewTextBlock"
+                                           Foreground="#D1D5DB"
+                                           FontFamily="Cascadia Mono, Consolas"
+                                           FontSize="12"
+                                           TextWrapping="Wrap"
+                                           MaxHeight="68" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Row 6: Live Test Sandbox (Expander stays active here!) -->
+                        <Border Grid.Row="6"
+                                Background="#14232C"
+                                BorderBrush="#255466"
+                                BorderThickness="1"
+                                CornerRadius="7"
+                                Padding="9,6">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0"
+                                           Text="🧪 Burada Hemen Dene (örn. ;slm veya ;tarih yazıp Boşluk'a bas)"
+                                           Foreground="#67E8F9"
+                                           FontSize="10.5"
+                                           Margin="0,0,0,4" />
+                                <TextBox x:Name="TestSandboxTextBox"
+                                         Grid.Row="1"
+                                         Background="#0F1720"
+                                         Foreground="#F9FAFB"
+                                         CaretBrush="#22D3EE"
+                                         BorderBrush="#255466"
+                                         BorderThickness="1"
+                                         Padding="8,5"
+                                         MinHeight="46"
+                                         MaxHeight="72"
+                                         AcceptsReturn="True"
+                                         TextWrapping="Wrap"
+                                         VerticalScrollBarVisibility="Auto"
+                                         FontFamily="Segoe UI"
+                                         FontSize="12.5"
+                                         GotKeyboardFocus="TestSandbox_GotFocus" />
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Footer -->
+        <Border Grid.Row="2"
+                Background="#181C25"
+                BorderBrush="{StaticResource PanelBorderBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="12,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="FeedbackText"
+                           Grid.Column="0"
+                           Foreground="#4ADE80"
+                           FontSize="11.5"
+                           VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1"
+                           Text="Değişiklikler otomatik kaydedilir • Yazılanlar diske loglanmaz"
+                           Foreground="#6B7280"
+                           FontSize="10.5"
+                           VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
+

@@ -28,10 +28,10 @@ public sealed class HubToolItem
             return true;
         }
 
-        return Tool.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase)
-               || Tool.Subtitle.Contains(query, StringComparison.OrdinalIgnoreCase)
+        return Tool.DisplayName.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+               || Tool.Subtitle.Contains(query, StringComparison.CurrentCultureIgnoreCase)
                || Tool.Id.Contains(query, StringComparison.OrdinalIgnoreCase)
-               || Tool.SearchKeywords.Contains(query, StringComparison.OrdinalIgnoreCase)
+               || Tool.SearchKeywords.Contains(query, StringComparison.CurrentCultureIgnoreCase)
                || Tool.DefaultHotkey.DisplayText.Contains(query, StringComparison.OrdinalIgnoreCase);
     }
 }
@@ -83,17 +83,27 @@ public partial class HubWindow : Window
         ShowHub();
     }
 
-    public void ShowHub()
+    public void ShowHub(bool openSettings = false)
     {
-        // Always open cleanly on the Launcher view with fresh search & synced settings.
-        SettingsToggleButton.IsChecked = false;
-        LauncherPanel.Visibility = Visibility.Visible;
-        SettingsPanel.Visibility = Visibility.Collapsed;
-        FooterHintText.Text = "↑↓ Seç • Enter: Aç • Esc: Kapat";
-
-        SearchTextBox.Text = string.Empty;
-        ApplyFilter(string.Empty);
         SyncSettingsUi();
+
+        if (openSettings)
+        {
+            SettingsToggleButton.IsChecked = true;
+            LauncherPanel.Visibility = Visibility.Collapsed;
+            SettingsPanel.Visibility = Visibility.Visible;
+            FooterHintText.Text = "Ayarlar • Esc: Kapat";
+        }
+        else
+        {
+            SettingsToggleButton.IsChecked = false;
+            LauncherPanel.Visibility = Visibility.Visible;
+            SettingsPanel.Visibility = Visibility.Collapsed;
+            FooterHintText.Text = "↑↓ Seç • Enter: Aç • Esc: Kapat";
+
+            SearchTextBox.Text = string.Empty;
+            ApplyFilter(string.Empty);
+        }
 
         if (!IsVisible)
         {
@@ -108,11 +118,14 @@ public partial class HubWindow : Window
         Activate();
         BringToForeground();
 
-        Dispatcher.BeginInvoke(() =>
+        if (!openSettings)
         {
-            SearchTextBox.Focus();
-            Keyboard.Focus(SearchTextBox);
-        });
+            Dispatcher.BeginInvoke(() =>
+            {
+                SearchTextBox.Focus();
+                Keyboard.Focus(SearchTextBox);
+            });
+        }
     }
 
     public void CloseForShutdown()
@@ -261,10 +274,29 @@ public partial class HubWindow : Window
 
     private void ToolsListBox_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (ToolsListBox.SelectedItem is HubToolItem)
+        // Ignore clicks on ScrollBar/Thumb or empty list space so scrolling doesn't accidentally launch a tool.
+        if (FindAncestor<ListBoxItem>(e.OriginalSource as DependencyObject) is { DataContext: HubToolItem item })
         {
+            ToolsListBox.SelectedItem = item;
             LaunchSelectedTool();
         }
+    }
+
+    private static T? FindAncestor<T>(DependencyObject? current) where T : DependencyObject
+    {
+        while (current is not null)
+        {
+            if (current is T match)
+            {
+                return match;
+            }
+
+            current = current is Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(current)
+                : LogicalTreeHelper.GetParent(current);
+        }
+
+        return null;
     }
 
     private void SettingsToggleButton_Click(object sender, RoutedEventArgs e)

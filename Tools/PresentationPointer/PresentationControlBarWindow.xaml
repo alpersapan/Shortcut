@@ -1,0 +1,239 @@
+<Window x:Class="Shortcut.Tools.PresentationPointer.PresentationControlBarWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        SizeToContent="WidthAndHeight"
+        UseLayoutRounding="True"
+        PreviewKeyDown="Window_PreviewKeyDown">
+
+    <Window.Resources>
+        <Style x:Key="ModeBtnStyle" TargetType="RadioButton">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#9CA3AF" />
+            <Setter Property="Padding" Value="9,5" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Border"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#2A3A5E" />
+                                <Setter Property="Foreground" Value="#F3F4F6" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="#F9FAFB" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="MiniBarBtnStyle" TargetType="Button">
+            <Setter Property="Background" Value="#252A38" />
+            <Setter Property="Foreground" Value="#E5E7EB" />
+            <Setter Property="BorderBrush" Value="#353C50" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="MinWidth" Value="26" />
+            <Setter Property="Padding" Value="7,0" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Border"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#31384B" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="MiniToggleStyle" TargetType="ToggleButton">
+            <Setter Property="Background" Value="#252A38" />
+            <Setter Property="Foreground" Value="#9CA3AF" />
+            <Setter Property="BorderBrush" Value="#353C50" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Border"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#3E3219" />
+                                <Setter TargetName="Border" Property="BorderBrush" Value="#FACC15" />
+                                <Setter Property="Foreground" Value="#FEF08A" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ColorDotStyle" TargetType="RadioButton">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Ring"
+                                Width="18"
+                                Height="18"
+                                CornerRadius="9"
+                                BorderBrush="Transparent"
+                                BorderThickness="2"
+                                Padding="1">
+                            <Ellipse Fill="{TemplateBinding Background}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Ring" Property="BorderBrush" Value="White" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border Margin="10"
+            Background="#F21B1E26"
+            BorderBrush="#3A4154"
+            BorderThickness="1"
+            CornerRadius="11"
+            Padding="8,6">
+        <Border.Effect>
+            <DropShadowEffect Color="#000000" BlurRadius="18" ShadowDepth="3" Opacity="0.6" />
+        </Border.Effect>
+
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <!-- Drag Handle -->
+            <Border Background="Transparent"
+                    Cursor="SizeAll"
+                    Padding="4,4,8,4"
+                    ToolTip="Çubuğu taşımak için sürükleyin"
+                    MouseLeftButtonDown="DragHandle_MouseLeftButtonDown">
+                <TextBlock Text="⋮⋮"
+                           Foreground="#6B7280"
+                           FontSize="12"
+                           FontWeight="Bold"
+                           VerticalAlignment="Center" />
+            </Border>
+
+            <!-- Mode Selector -->
+            <Border Background="#13161E"
+                    BorderBrush="#2C3140"
+                    BorderThickness="1"
+                    CornerRadius="7"
+                    Padding="2"
+                    Margin="0,0,8,0">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="KeyPingRadio"
+                                 GroupName="PresentationMode"
+                                 Style="{StaticResource ModeBtnStyle}"
+                                 Content="📡 İşaret (Ctrl)"
+                                 IsChecked="True"
+                                 ToolTip="Ctrl'a dokun: Sonar ping at • Ctrl basılı tut: Nabız halkası (ekranı karartmaz)"
+                                 Checked="ModeRadio_Checked" />
+                    <RadioButton x:Name="HaloRadio"
+                                 GroupName="PresentationMode"
+                                 Style="{StaticResource ModeBtnStyle}"
+                                 Content="🎯 Halka"
+                                 ToolTip="Sürekli dikkat halkası ve tıklama dalgaları"
+                                 Checked="ModeRadio_Checked" />
+                    <RadioButton x:Name="LaserRadio"
+                                 GroupName="PresentationMode"
+                                 Style="{StaticResource ModeBtnStyle}"
+                                 Content="✏️ Lazer"
+                                 ToolTip="Canlı ekran üstüne lazer kalemle çiz (Esc/Sağ tık: Çık)"
+                                 Checked="ModeRadio_Checked" />
+                </StackPanel>
+            </Border>
+
+            <!-- KeyPing Hint Pill -->
+            <Border x:Name="KeyPingHintPanel"
+                    Background="#232836"
+                    BorderBrush="#353C50"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="8,4"
+                    Margin="0,0,8,0"
+                    VerticalAlignment="Center">
+                <TextBlock Text="Ctrl: Ping • Basılı tut: İşaretle"
+                           Foreground="#CBD5E1"
+                           FontSize="10.5" />
+            </Border>
+
+            <!-- Laser Controls -->
+            <StackPanel x:Name="LaserOptionsPanel"
+                        Orientation="Horizontal"
+                        VerticalAlignment="Center"
+                        Visibility="Collapsed"
+                        Margin="0,0,8,0">
+                <ToggleButton x:Name="FadeLaserToggle"
+                              Style="{StaticResource MiniToggleStyle}"
+                              Content="Sönen İz"
+                              IsChecked="True"
+                              ToolTip="Açıkken çizimler 2 saniyede kendiliğinden silinir"
+                              Margin="0,0,5,0"
+                              Click="FadeLaserToggle_Click" />
+                <Button Style="{StaticResource MiniBarBtnStyle}"
+                        Content="Temizle"
+                        ToolTip="Ekrandaki çizimleri temizle (C)"
+                        Click="ClearLaser_Click" />
+            </StackPanel>
+
+            <!-- Accent Colors -->
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0">
+                <RadioButton x:Name="YellowColorRadio" GroupName="PointerColor" Style="{StaticResource ColorDotStyle}" Background="#FACC15" IsChecked="True" ToolTip="Sarı" Checked="ColorRadio_Checked" />
+                <RadioButton x:Name="RedColorRadio" GroupName="PointerColor" Style="{StaticResource ColorDotStyle}" Background="#EF4444" ToolTip="Kırmızı" Checked="ColorRadio_Checked" />
+                <RadioButton x:Name="BlueColorRadio" GroupName="PointerColor" Style="{StaticResource ColorDotStyle}" Background="#38BDF8" ToolTip="Mavi" Checked="ColorRadio_Checked" />
+                <RadioButton x:Name="GreenColorRadio" GroupName="PointerColor" Style="{StaticResource ColorDotStyle}" Background="#4ADE80" ToolTip="Yeşil" Checked="ColorRadio_Checked" />
+            </StackPanel>
+
+            <!-- Close Session -->
+            <Button Style="{StaticResource MiniBarBtnStyle}"
+                    Content="✕"
+                    ToolTip="Sunum modunu kapat (Ctrl + Alt + L)"
+                    Click="CloseButton_Click" />
+        </StackPanel>
+    </Border>
+</Window>

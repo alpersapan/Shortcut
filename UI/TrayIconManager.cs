@@ -9,17 +9,17 @@ public sealed class TrayIconManager : IDisposable
     private readonly WinForms.NotifyIcon _notifyIcon;
     private readonly WinForms.ContextMenuStrip _contextMenu;
     private readonly Drawing.Icon _trayIcon;
+    private Drawing.Font? _boldMenuFont;
     private bool _disposed;
 
     public TrayIconManager(
-        IReadOnlyList<ITool> tools,
         HotkeyDefinition hubHotkey,
         Action onOpenHub,
-        Action<ITool> onOpenTool,
+        Action onOpenSettings,
         Action onExit)
     {
         _trayIcon = AppIconProvider.CreateTrayIcon();
-        _contextMenu = BuildContextMenu(tools, hubHotkey, onOpenHub, onOpenTool, onExit);
+        _contextMenu = BuildContextMenu(hubHotkey, onOpenHub, onOpenSettings, onExit);
 
         _notifyIcon = new WinForms.NotifyIcon
         {
@@ -52,50 +52,25 @@ public sealed class TrayIconManager : IDisposable
             isWarning ? WinForms.ToolTipIcon.Warning : WinForms.ToolTipIcon.Info);
     }
 
-    private static WinForms.ContextMenuStrip BuildContextMenu(
-        IReadOnlyList<ITool> tools,
+    private WinForms.ContextMenuStrip BuildContextMenu(
         HotkeyDefinition hubHotkey,
         Action onOpenHub,
-        Action<ITool> onOpenTool,
+        Action onOpenSettings,
         Action onExit)
     {
         var menu = new WinForms.ContextMenuStrip();
 
+        _boldMenuFont = new Drawing.Font(menu.Font, Drawing.FontStyle.Bold);
         var hubItem = new WinForms.ToolStripMenuItem($"Shortcut Hub  ({hubHotkey.DisplayText})")
         {
-            Font = new Drawing.Font(menu.Font, Drawing.FontStyle.Bold)
+            Font = _boldMenuFont
         };
         hubItem.Click += (_, _) => onOpenHub();
         menu.Items.Add(hubItem);
 
-        menu.Items.Add(new WinForms.ToolStripSeparator());
-
-        foreach (ITool tool in tools)
-        {
-            ITool captured = tool;
-            var toolItem = new WinForms.ToolStripMenuItem($"{captured.DisplayName}  ({captured.DefaultHotkey.DisplayText})");
-            toolItem.Click += (_, _) => onOpenTool(captured);
-            menu.Items.Add(toolItem);
-        }
-
-        menu.Items.Add(new WinForms.ToolStripSeparator());
-
-        var startupItem = new WinForms.ToolStripMenuItem("Windows ile Başlat")
-        {
-            CheckOnClick = true,
-            Checked = StartupManager.IsEnabled()
-        };
-        startupItem.Click += (_, _) =>
-        {
-            bool targetState = startupItem.Checked;
-            if (!StartupManager.SetEnabled(targetState))
-            {
-                startupItem.Checked = StartupManager.IsEnabled();
-            }
-        };
-        menu.Items.Add(startupItem);
-
-        menu.Opening += (_, _) => startupItem.Checked = StartupManager.IsEnabled();
+        var settingsItem = new WinForms.ToolStripMenuItem("Ayarlar");
+        settingsItem.Click += (_, _) => onOpenSettings();
+        menu.Items.Add(settingsItem);
 
         menu.Items.Add(new WinForms.ToolStripSeparator());
 
@@ -117,6 +92,7 @@ public sealed class TrayIconManager : IDisposable
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
         _contextMenu.Dispose();
+        _boldMenuFont?.Dispose();
         _trayIcon.Dispose();
     }
 }

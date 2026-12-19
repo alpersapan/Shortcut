@@ -51,6 +51,11 @@ public partial class XmlViewerView : UserControl
     {
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F)
         {
+            if (TreePane.Visibility != Visibility.Visible)
+            {
+                SplitViewRadio.IsChecked = true;
+            }
+
             SearchTextBox.Focus();
             SearchTextBox.SelectAll();
             return true;
@@ -172,6 +177,7 @@ public partial class XmlViewerView : UserControl
 
     private void SetEditorText(string text)
     {
+        _parseDebounceTimer.Stop();
         _suppressTextChanged = true;
         try
         {
@@ -188,6 +194,7 @@ public partial class XmlViewerView : UserControl
 
     private void LoadFromFile(string filePath)
     {
+        _parseDebounceTimer.Stop();
         try
         {
             string content = File.ReadAllText(filePath);
@@ -347,11 +354,29 @@ public partial class XmlViewerView : UserControl
 
     private void TreeViewItem_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (sender is TreeViewItem item)
+        if (sender is TreeViewItem item &&
+            ReferenceEquals(FindAncestor<TreeViewItem>(e.OriginalSource as DependencyObject), item))
         {
             item.IsSelected = true;
             item.Focus();
         }
+    }
+
+    private static T? FindAncestor<T>(DependencyObject? current) where T : DependencyObject
+    {
+        while (current is not null)
+        {
+            if (current is T match)
+            {
+                return match;
+            }
+
+            current = current is Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(current)
+                : LogicalTreeHelper.GetParent(current);
+        }
+
+        return null;
     }
 
     private void CopyNodeValue_Click(object sender, RoutedEventArgs e)

@@ -550,6 +550,7 @@ public static class HtmlBeautifier
     {
         var sb = new StringBuilder(css.Length + 64);
         int level = baseIndent;
+        int parenDepth = 0;
         bool atLineStart = true;
         bool inString = false;
         char stringChar = '\0';
@@ -661,7 +662,25 @@ public static class HtmlBeautifier
                 continue;
             }
 
-            if (c == ';')
+            if (c == '(')
+            {
+                parenDepth++;
+                EnsureIndent();
+                sb.Append('(');
+                i++;
+                continue;
+            }
+
+            if (c == ')')
+            {
+                parenDepth = Math.Max(0, parenDepth - 1);
+                EnsureIndent();
+                sb.Append(')');
+                i++;
+                continue;
+            }
+
+            if (c == ';' && parenDepth == 0)
             {
                 TrimTrailingSpaces(sb);
                 EnsureIndent();
@@ -671,7 +690,7 @@ public static class HtmlBeautifier
                 continue;
             }
 
-            if (c == ':' && level > baseIndent && !LooksLikePseudoSelector(css, i))
+            if (c == ':' && parenDepth == 0 && level > baseIndent && !LooksLikePseudoSelector(css, i))
             {
                 TrimTrailingSpaces(sb);
                 EnsureIndent();
@@ -685,7 +704,7 @@ public static class HtmlBeautifier
                 continue;
             }
 
-            if (c == ',')
+            if (c == ',' && parenDepth == 0)
             {
                 TrimTrailingSpaces(sb);
                 EnsureIndent();
@@ -715,6 +734,40 @@ public static class HtmlBeautifier
             char ch = css[k];
             if (ch == '{') return true;
             if (ch == ';' || ch == '}') return false;
+        }
+
+        return false;
+    }
+
+    private static bool CanStartJsRegex(StringBuilder sb)
+    {
+        int idx = sb.Length - 1;
+        while (idx >= 0 && char.IsWhiteSpace(sb[idx]))
+        {
+            idx--;
+        }
+
+        if (idx < 0)
+        {
+            return true;
+        }
+
+        char prev = sb[idx];
+        if ("=(,:[!&|?{};+-*%^~<>".Contains(prev))
+        {
+            return true;
+        }
+
+        if (char.IsLetter(prev))
+        {
+            int wordEnd = idx;
+            while (idx >= 0 && (char.IsLetterOrDigit(sb[idx]) || sb[idx] == '_' || sb[idx] == '$'))
+            {
+                idx--;
+            }
+
+            string word = sb.ToString(idx + 1, wordEnd - idx);
+            return word is "return" or "throw" or "case" or "in" or "of" or "typeof" or "void" or "delete" or "new" or "else" or "do";
         }
 
         return false;
@@ -793,6 +846,57 @@ public static class HtmlBeautifier
                 EnsureIndent();
                 sb.Append(comment.Trim());
                 NewLine();
+                continue;
+            }
+
+            // Regex literal /pattern/flags when '/' follows an operator/delimiter (prevents quotes inside /"/ or /'/ from toggling string mode)
+            if (c == '/' && CanStartJsRegex(sb))
+            {
+                EnsureIndent();
+                sb.Append('/');
+                i++;
+                bool inCharClass = false;
+                while (i < len)
+                {
+                    char rc = js[i];
+                    sb.Append(rc);
+                    i++;
+
+                    if (rc == '\\' && i < len)
+                    {
+                        sb.Append(js[i++]);
+                        continue;
+                    }
+
+                    if (rc == '[')
+                    {
+                        inCharClass = true;
+                        continue;
+                    }
+
+                    if (rc == ']')
+                    {
+                        inCharClass = false;
+                        continue;
+                    }
+
+                    if (rc == '/' && !inCharClass)
+                    {
+                        // Consume trailing regex flags (g, i, m, s, u, y, d, v)
+                        while (i < len && char.IsLetter(js[i]))
+                        {
+                            sb.Append(js[i++]);
+                        }
+
+                        break;
+                    }
+
+                    if (rc == '\n' || rc == '\r')
+                    {
+                        break;
+                    }
+                }
+
                 continue;
             }
 

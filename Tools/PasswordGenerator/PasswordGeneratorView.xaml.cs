@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Shortcut.Core;
 
 namespace Shortcut.Tools.PasswordGenerator;
@@ -17,6 +18,7 @@ public partial class PasswordGeneratorView : UserControl
     private readonly IToolHost _host;
     private readonly AppSettings _settings;
     private readonly SettingsService _settingsService;
+    private readonly DispatcherTimer _saveDebounceTimer;
     private bool _isInitializing;
     private string _currentPassword = string.Empty;
 
@@ -27,6 +29,16 @@ public partial class PasswordGeneratorView : UserControl
         _settingsService = settingsService;
 
         InitializeComponent();
+
+        _saveDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) };
+        _saveDebounceTimer.Tick += (_, _) =>
+        {
+            _saveDebounceTimer.Stop();
+            _settingsService.Save(_settings);
+        };
+
+        SizeChanged += (_, _) => UpdateStrengthIndicator(_settings.PasswordGenerator);
+
         LoadOptionsIntoUi();
         Regenerate();
     }
@@ -45,7 +57,7 @@ public partial class PasswordGeneratorView : UserControl
                 _host.RequestClose();
                 return true;
 
-            case Key.Enter:
+            case Key.Enter when e.OriginalSource is not ToggleButton and not Button:
                 CopyAndClose();
                 return true;
 
@@ -104,7 +116,10 @@ public partial class PasswordGeneratorView : UserControl
             _ => VeryStrongBrush
         };
 
-        StrengthFillBar.Width = Math.Round(120 * strength.FillRatio);
+        double trackWidth = StrengthFillBar.Parent is FrameworkElement track && track.ActualWidth > 0
+            ? track.ActualWidth
+            : 120;
+        StrengthFillBar.Width = Math.Round(trackWidth * strength.FillRatio);
         StrengthLabelText.Text = $"{strength.Label}  •  ~{Math.Round(strength.EntropyBits):0} bit";
     }
 
@@ -138,7 +153,8 @@ public partial class PasswordGeneratorView : UserControl
         int newLength = (int)Math.Round(e.NewValue);
         _settings.PasswordGenerator.Length = newLength;
         LengthValueText.Text = newLength.ToString();
-        _settingsService.Save(_settings);
+        _saveDebounceTimer.Stop();
+        _saveDebounceTimer.Start();
         Regenerate();
     }
 

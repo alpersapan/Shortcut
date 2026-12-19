@@ -341,10 +341,16 @@ public static class HtmlViewerService
             return;
         }
 
-        node.IsExpanded = isExpanded;
-        foreach (HtmlTreeNode child in node.Children)
+        var stack = new Stack<HtmlTreeNode>();
+        stack.Push(node);
+        while (stack.Count > 0)
         {
-            SetExpandedRecursive(child, isExpanded);
+            HtmlTreeNode current = stack.Pop();
+            current.IsExpanded = isExpanded;
+            foreach (HtmlTreeNode child in current.Children)
+            {
+                stack.Push(child);
+            }
         }
     }
 
@@ -475,7 +481,10 @@ public static class HtmlViewerService
                 else
                 {
                     int valStart = pos;
-                    while (pos < len && !char.IsWhiteSpace(html[pos]) && html[pos] != '>')
+                    while (pos < len &&
+                           !char.IsWhiteSpace(html[pos]) &&
+                           html[pos] != '>' &&
+                           !(html[pos] == '/' && pos + 1 < len && html[pos + 1] == '>'))
                     {
                         pos++;
                     }
@@ -494,41 +503,49 @@ public static class HtmlViewerService
         return attributes;
     }
 
-    private static void FinalizeSubtrees(IList<HtmlTreeNode> siblings, string parentSelector)
+    private static void FinalizeSubtrees(IList<HtmlTreeNode> rootSiblings, string parentSelector)
     {
-        var tagTotals = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        foreach (HtmlTreeNode node in siblings)
+        // Iterative BFS/DFS stack prevents StackOverflowException on deeply nested unclosed HTML tags.
+        var work = new Stack<(IList<HtmlTreeNode> Siblings, string ParentSelector)>();
+        work.Push((rootSiblings, parentSelector));
+
+        while (work.Count > 0)
         {
-            if (node.Kind == HtmlTreeNodeKind.Element)
+            (IList<HtmlTreeNode> siblings, string currentParentSelector) = work.Pop();
+
+            var tagTotals = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (HtmlTreeNode node in siblings)
             {
-                tagTotals[node.Name] = tagTotals.TryGetValue(node.Name, out int c) ? c + 1 : 1;
-            }
-        }
-
-        var tagSeen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (HtmlTreeNode node in siblings)
-        {
-            if (node.Kind == HtmlTreeNodeKind.Element)
-            {
-                tagSeen[node.Name] = tagSeen.TryGetValue(node.Name, out int s) ? s + 1 : 1;
-                string segment = BuildCssSegment(node, tagTotals[node.Name] > 1 ? tagSeen[node.Name] : null);
-                node.CssSelector = string.IsNullOrEmpty(parentSelector)
-                    ? segment
-                    : $"{parentSelector} > {segment}";
-
-                if (node.Children.Count > 0)
+                if (node.Kind == HtmlTreeNodeKind.Element)
                 {
-                    FinalizeSubtrees(node.Children, node.CssSelector);
+                    tagTotals[node.Name] = tagTotals.TryGetValue(node.Name, out int c) ? c + 1 : 1;
                 }
-
-                var sb = new StringBuilder();
-                WritePrettyNode(node, sb, 0);
-                node.RawHtml = sb.ToString().TrimEnd();
             }
-            else
+
+            var tagSeen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (HtmlTreeNode node in siblings)
             {
-                node.CssSelector = parentSelector;
+                if (node.Kind == HtmlTreeNodeKind.Element)
+                {
+                    tagSeen[node.Name] = tagSeen.TryGetValue(node.Name, out int s) ? s + 1 : 1;
+                    string segment = BuildCssSegment(node, tagTotals[node.Name] > 1 ? tagSeen[node.Name] : null);
+                    node.CssSelector = string.IsNullOrEmpty(currentParentSelector)
+                        ? segment
+                        : $"{currentParentSelector} > {segment}";
+
+                    HtmlTreeNode captured = node;
+                    node.RawHtmlFactory = () => SerializeNodeIterative(captured);
+
+                    if (node.Children.Count > 0)
+                    {
+                        work.Push((node.Children, node.CssSelector));
+                    }
+                }
+                else
+                {
+                    node.CssSelector = currentParentSelector;
+                }
             }
         }
     }
@@ -552,68 +569,84 @@ public static class HtmlViewerService
         return name;
     }
 
-    private static void WritePrettyNode(HtmlTreeNode node, StringBuilder sb, int indentLevel)
+    private static string SerializeNodeIterative(HtmlTreeNode root)
     {
-        string indent = new(' ', indentLevel * 2);
+        var sb = new StringBuilder();
+        var stack = new Stack<(HtmlTreeNode Node, int Indent, bool IsClosing)>();
+        stack.Push((root, 0, false));
 
-        switch (node.Kind)
+        while (stack.Count > 0)
         {
-            case HtmlTreeNodeKind.Doctype:
-                sb.Append(indent).Append("<!DOCTYPE ").Append(node.Value).Append('>');
-                return;
+            (HtmlTreeNode node, int indentLevel, bool isClosing) = stack.Pop();
+            string indent = new(' ', Math.Min(indentLevel, 40) * 2);
 
-            case HtmlTreeNodeKind.Comment:
-                sb.Append(indent).Append("<!-- ").Append(node.Value).Append(" -->");
-                return;
+            if (isClosing)
+            {
+                sb.Append(indent).Append("</").Append(node.Name).Append('>').AppendLine();
+                continue;
+            }
 
-            case HtmlTreeNodeKind.Text:
-                sb.Append(indent).Append(node.Value);
-                return;
+            switch (node.Kind)
+            {
+                case HtmlTreeNodeKind.Doctype:
+                    sb.Append(indent).Append("<!DOCTYPE ").Append(node.Value).Append('>').AppendLine();
+                    break;
 
-            case HtmlTreeNodeKind.Element:
-                sb.Append(indent).Append('<').Append(node.Name);
-                AppendAttributes(node.Attributes, sb);
-                sb.Append('>');
+                case HtmlTreeNodeKind.Comment:
+                    sb.Append(indent).Append("<!-- ").Append(node.Value).Append(" -->").AppendLine();
+                    break;
 
-                if (node.IsVoidElement && node.Children.Count == 0 && string.IsNullOrEmpty(node.Value))
-                {
-                    return;
-                }
+                case HtmlTreeNodeKind.Text:
+                    sb.Append(indent).Append(node.Value).AppendLine();
+                    break;
 
-                if (node.Children.Count == 0)
-                {
-                    if (!string.IsNullOrEmpty(node.Value))
+                case HtmlTreeNodeKind.Element:
+                    sb.Append(indent).Append('<').Append(node.Name);
+                    AppendAttributes(node.Attributes, sb);
+                    sb.Append('>');
+
+                    if (node.IsVoidElement && node.Children.Count == 0 && string.IsNullOrEmpty(node.Value))
                     {
-                        if (node.Value.Contains('\n'))
-                        {
-                            sb.AppendLine();
-                            foreach (string line in node.Value.Split('\n'))
-                            {
-                                sb.Append(indent).Append("  ").AppendLine(line.TrimEnd('\r'));
-                            }
-
-                            sb.Append(indent);
-                        }
-                        else
-                        {
-                            sb.Append(node.Value);
-                        }
+                        sb.AppendLine();
+                        break;
                     }
 
-                    sb.Append("</").Append(node.Name).Append('>');
-                    return;
-                }
+                    if (node.Children.Count == 0)
+                    {
+                        if (!string.IsNullOrEmpty(node.Value))
+                        {
+                            if (node.Value.Contains('\n'))
+                            {
+                                sb.AppendLine();
+                                foreach (string line in node.Value.Split('\n'))
+                                {
+                                    sb.Append(indent).Append("  ").AppendLine(line.TrimEnd('\r'));
+                                }
 
-                sb.AppendLine();
-                foreach (HtmlTreeNode child in node.Children)
-                {
-                    WritePrettyNode(child, sb, indentLevel + 1);
+                                sb.Append(indent);
+                            }
+                            else
+                            {
+                                sb.Append(node.Value);
+                            }
+                        }
+
+                        sb.Append("</").Append(node.Name).Append('>').AppendLine();
+                        break;
+                    }
+
                     sb.AppendLine();
-                }
+                    stack.Push((node, indentLevel, true));
+                    for (int idx = node.Children.Count - 1; idx >= 0; idx--)
+                    {
+                        stack.Push((node.Children[idx], indentLevel + 1, false));
+                    }
 
-                sb.Append(indent).Append("</").Append(node.Name).Append('>');
-                return;
+                    break;
+            }
         }
+
+        return sb.ToString().TrimEnd();
     }
 
     private static void AppendAttributes(IReadOnlyList<HtmlAttributeItem> attributes, StringBuilder sb)
@@ -623,47 +656,74 @@ public static class HtmlViewerService
             sb.Append(' ').Append(attr.Name);
             if (!attr.IsBoolean && attr.Value is not null)
             {
-                sb.Append("=\"").Append(attr.Value).Append('"');
+                string escaped = attr.Value.Replace("\"", "&quot;");
+                sb.Append("=\"").Append(escaped).Append('"');
             }
         }
     }
 
-    private static void ResetSearch(HtmlTreeNode node)
+    private static void ResetSearch(HtmlTreeNode root)
     {
-        node.IsMatch = false;
-        node.IsVisible = true;
-        foreach (HtmlTreeNode child in node.Children)
+        var stack = new Stack<HtmlTreeNode>();
+        stack.Push(root);
+        while (stack.Count > 0)
         {
-            ResetSearch(child);
-        }
-    }
-
-    private static bool FilterNode(HtmlTreeNode node, string query, ref int matchCount)
-    {
-        bool selfMatches = NodeMatches(node, query);
-        if (selfMatches)
-        {
-            matchCount++;
-        }
-
-        bool anyChildMatches = false;
-        foreach (HtmlTreeNode child in node.Children)
-        {
-            if (FilterNode(child, query, ref matchCount))
+            HtmlTreeNode node = stack.Pop();
+            node.IsMatch = false;
+            node.IsVisible = true;
+            foreach (HtmlTreeNode child in node.Children)
             {
-                anyChildMatches = true;
+                stack.Push(child);
+            }
+        }
+    }
+
+    private static bool FilterNode(HtmlTreeNode root, string query, ref int matchCount)
+    {
+        // Iterative post-order traversal prevents StackOverflowException on deeply nested DOMs.
+        var order = new List<HtmlTreeNode>();
+        var stack = new Stack<HtmlTreeNode>();
+        stack.Push(root);
+
+        while (stack.Count > 0)
+        {
+            HtmlTreeNode current = stack.Pop();
+            order.Add(current);
+            foreach (HtmlTreeNode child in current.Children)
+            {
+                stack.Push(child);
             }
         }
 
-        node.IsMatch = selfMatches;
-        node.IsVisible = selfMatches || anyChildMatches;
-
-        if (anyChildMatches)
+        for (int i = order.Count - 1; i >= 0; i--)
         {
-            node.IsExpanded = true;
+            HtmlTreeNode node = order[i];
+            bool selfMatches = NodeMatches(node, query);
+            if (selfMatches)
+            {
+                matchCount++;
+            }
+
+            bool anyChildMatches = false;
+            foreach (HtmlTreeNode child in node.Children)
+            {
+                if (child.IsVisible)
+                {
+                    anyChildMatches = true;
+                    break;
+                }
+            }
+
+            node.IsMatch = selfMatches;
+            node.IsVisible = selfMatches || anyChildMatches;
+
+            if (anyChildMatches)
+            {
+                node.IsExpanded = true;
+            }
         }
 
-        return node.IsVisible;
+        return root.IsVisible;
     }
 
     private static bool NodeMatches(HtmlTreeNode node, string query)

@@ -20,11 +20,25 @@ public sealed class XmlTreeNode : INotifyPropertyChanged
     private bool _isMatch;
     private bool _isVisible = true;
 
+    private string? _rawXml;
+    private Func<string>? _rawXmlFactory;
+
     public XmlTreeNodeKind Kind { get; init; }
     public string Name { get; init; } = string.Empty;
     public string? Value { get; init; }
     public string XPath { get; init; } = string.Empty;
-    public string RawXml { get; init; } = string.Empty;
+
+    public string RawXml
+    {
+        get => _rawXml ??= _rawXmlFactory?.Invoke() ?? string.Empty;
+        init => _rawXml = value;
+    }
+
+    internal Func<string>? RawXmlFactory
+    {
+        init => _rawXmlFactory = value;
+    }
+
     public IReadOnlyList<XmlAttributeItem> Attributes { get; init; } = [];
     public ObservableCollection<XmlTreeNode> Children { get; init; } = [];
 
