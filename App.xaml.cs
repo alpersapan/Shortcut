@@ -164,6 +164,39 @@ public partial class App : Application
                 "Shortcut çalışıyor",
                 $"Arka planda hazır. Tepsi ikonuna tıklayın veya {HubHotkey.DisplayText} ile Hub'ı açın.");
         }
+
+        if (settings.AutoCheckUpdates)
+        {
+            _ = CheckForUpdatesOnStartupAsync();
+        }
+    }
+
+    private async Task CheckForUpdatesOnStartupAsync()
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(6));
+            if (Dispatcher.HasShutdownStarted)
+            {
+                return;
+            }
+
+            UpdateCheckResult result = await UpdateService.CheckForUpdatesAsync();
+            if (result.Succeeded && result.HasUpdate && result.Update is not null && !Dispatcher.HasShutdownStarted)
+            {
+                Dispatcher.Invoke(() =>
+                {
+                    _hubWindow?.NotifyAvailableUpdate(result.Update);
+                    _trayIconManager?.ShowBalloon(
+                        $"Shortcut yeni sürüm hazır ({UpdateService.FormatVersion(result.Update.LatestVersion)})",
+                        "Hub → Ayarlar bölümünden tek tıkla güncelleyebilirsiniz.");
+                });
+            }
+        }
+        catch
+        {
+            // Ignore silent startup update check failures (offline, firewall, etc.).
+        }
     }
 
     private void StartWakeHubListener()

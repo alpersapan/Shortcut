@@ -28,11 +28,27 @@ jobs:
 
       - name: Publish single-file Shortcut.exe (win-x64)
         shell: pwsh
+        env:
+          TAG_NAME: ${{ inputs.tag || github.ref_name }}
         run: |
+          $tag = "$env:TAG_NAME".Trim()
+          $cleanVer = $tag -replace '^[vV]', ''
+          $coreVer = ($cleanVer -split '[-+]')[0]
+          if ($coreVer -notmatch '^\d+\.\d+\.\d+(\.\d+)?$') {
+            $coreVer = '0.2.1'
+            $cleanVer = '0.2.1'
+          }
+          $fileVer = if ($coreVer -match '^\d+\.\d+\.\d+$') { "$coreVer.0" } else { $coreVer }
+          Write-Host "Publishing Shortcut Version=$cleanVer FileVersion=$fileVer"
+
           dotnet publish Shortcut.csproj `
             -c Release `
             -r win-x64 `
             --self-contained true `
+            -p:Version=$cleanVer `
+            -p:AssemblyVersion=$fileVer `
+            -p:FileVersion=$fileVer `
+            -p:IncludeSourceRevisionInInformationalVersion=false `
             -p:PublishSingleFile=true `
             -p:IncludeAllContentForSelfExtract=true `
             -p:EnableCompressionInSingleFile=true `
@@ -44,14 +60,22 @@ jobs:
         shell: pwsh
         run: Compress-Archive -Path publish/win-x64/Shortcut.exe -DestinationPath publish/Shortcut-win-x64.zip -Force
 
-      - name: Create GitHub Release
+      - name: Create or Update GitHub Release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ inputs.tag || github.ref_name }}
         run: |
-          gh release create "$env:TAG_NAME" `
-            publish/win-x64/Shortcut.exe `
-            publish/Shortcut-win-x64.zip `
-            --title "Shortcut $env:TAG_NAME" `
-            --generate-notes
+          gh release view "$env:TAG_NAME" 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload "$env:TAG_NAME" `
+              publish/win-x64/Shortcut.exe `
+              publish/Shortcut-win-x64.zip `
+              --clobber
+          } else {
+            gh release create "$env:TAG_NAME" `
+              publish/win-x64/Shortcut.exe `
+              publish/Shortcut-win-x64.zip `
+              --title "Shortcut $env:TAG_NAME" `
+              --generate-notes
+          }

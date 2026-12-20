@@ -15,6 +15,7 @@ dotnet publish Shortcut.csproj `
     -c Release `
     -r $Runtime `
     --self-contained true `
+    -p:IncludeSourceRevisionInInformationalVersion=false `
     -p:PublishSingleFile=true `
     -p:IncludeAllContentForSelfExtract=true `
     -p:EnableCompressionInSingleFile=true `

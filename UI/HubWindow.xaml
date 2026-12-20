@@ -362,6 +362,48 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <Style x:Key="SettingsActionButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#2A3040" />
+            <Setter Property="Foreground" Value="#E5E7EB" />
+            <Setter Property="BorderBrush" Value="#3C445B" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Border"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="7"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#343C52" />
+                                <Setter TargetName="Border" Property="BorderBrush" Value="#525D7B" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SettingsPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource SettingsActionButtonStyle}">
+            <Setter Property="Background" Value="#263B63" />
+            <Setter Property="BorderBrush" Value="#4F8CFF" />
+            <Setter Property="Foreground" Value="#EBF2FF" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
     </Window.Resources>
 
     <Grid x:Name="AnimatedContainer" Margin="14" Opacity="1">
@@ -437,12 +479,24 @@
                                    FontSize="10" />
                     </Border>
 
-                    <ToggleButton x:Name="SettingsToggleButton"
-                                  Grid.Column="3"
-                                  Style="{StaticResource HeaderIconToggleStyle}"
-                                  Content="⚙"
-                                  ToolTip="Ayarlar"
-                                  Click="SettingsToggleButton_Click" />
+                    <Grid Grid.Column="3">
+                        <ToggleButton x:Name="SettingsToggleButton"
+                                      Style="{StaticResource HeaderIconToggleStyle}"
+                                      Content="⚙"
+                                      ToolTip="Ayarlar"
+                                      Click="SettingsToggleButton_Click" />
+                        <Ellipse x:Name="UpdateBadgeDot"
+                                 Visibility="Collapsed"
+                                 Width="7"
+                                 Height="7"
+                                 Fill="#4F8CFF"
+                                 Stroke="#1B1E26"
+                                 StrokeThickness="1.2"
+                                 HorizontalAlignment="Right"
+                                 VerticalAlignment="Top"
+                                 Margin="0,2,2,0"
+                                 IsHitTestVisible="False" />
+                    </Grid>
                 </Grid>
 
                 <!-- Main Launcher View -->
@@ -565,7 +619,7 @@
                             BorderThickness="1"
                             CornerRadius="9"
                             Padding="12,10"
-                            Margin="0,0,0,10">
+                            Margin="0,0,0,8">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -586,6 +640,106 @@
                                       Style="{StaticResource SwitchCheckBoxStyle}"
                                       Click="StartupAlertCheckBox_Click" />
                         </Grid>
+                    </Border>
+
+                    <Border Background="#232734"
+                            BorderBrush="#303647"
+                            BorderThickness="1"
+                            CornerRadius="9"
+                            Padding="12,10"
+                            Margin="0,0,0,8">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                <TextBlock Text="Otomatik Güncelleme Kontrolü"
+                                           Foreground="#F3F4F6"
+                                           FontSize="12.5"
+                                           FontWeight="SemiBold" />
+                                <TextBlock Text="Açılışta yeni sürüm olup olmadığını kontrol et"
+                                           Foreground="#8B93A7"
+                                           FontSize="11"
+                                           Margin="0,2,0,0" />
+                            </StackPanel>
+                            <CheckBox x:Name="AutoUpdateCheckBox"
+                                      Grid.Column="1"
+                                      Style="{StaticResource SwitchCheckBoxStyle}"
+                                      Click="AutoUpdateCheckBox_Click" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Version & Self-Update Card -->
+                    <Border Background="#232734"
+                            BorderBrush="#303647"
+                            BorderThickness="1"
+                            CornerRadius="9"
+                            Padding="12,10"
+                            Margin="0,0,0,10">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0"
+                                           Text="Sürüm &amp; Güncelleme"
+                                           Foreground="#F3F4F6"
+                                           FontSize="12.5"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center" />
+                                <Border Grid.Column="1"
+                                        Background="#1A1E28"
+                                        BorderBrush="#343A4C"
+                                        BorderThickness="1"
+                                        CornerRadius="5"
+                                        Padding="7,1.5">
+                                    <TextBlock x:Name="CurrentVersionBadgeText"
+                                               Text="v0.2.0"
+                                               Foreground="#93C5FD"
+                                               FontFamily="Cascadia Mono, Consolas"
+                                               FontSize="10.5" />
+                                </Border>
+                            </Grid>
+
+                            <TextBlock x:Name="UpdateStatusText"
+                                       Text="GitHub üzerinden en güncel sürümü kontrol edebilirsin."
+                                       Foreground="#8B93A7"
+                                       FontSize="11"
+                                       TextWrapping="Wrap"
+                                       Margin="0,5,0,8" />
+
+                            <ProgressBar x:Name="UpdateProgressBar"
+                                         Visibility="Collapsed"
+                                         Height="5"
+                                         Minimum="0"
+                                         Maximum="100"
+                                         Background="#151820"
+                                         Foreground="#4F8CFF"
+                                         BorderThickness="0"
+                                         Margin="0,0,0,8" />
+
+                            <WrapPanel>
+                                <Button x:Name="CheckUpdateButton"
+                                        Style="{StaticResource SettingsActionButtonStyle}"
+                                        Content="↻ Güncellemeleri Kontrol Et"
+                                        Margin="0,0,6,0"
+                                        Click="CheckUpdateButton_Click" />
+                                <Button x:Name="InstallUpdateButton"
+                                        Visibility="Collapsed"
+                                        Style="{StaticResource SettingsPrimaryButtonStyle}"
+                                        Content="⬇ Şimdi Güncelle"
+                                        Margin="0,0,6,0"
+                                        Click="InstallUpdateButton_Click" />
+                                <Button x:Name="ReleaseNotesButton"
+                                        Visibility="Collapsed"
+                                        Style="{StaticResource SettingsActionButtonStyle}"
+                                        Content="↗ Notlar"
+                                        ToolTip="GitHub sürüm sayfasını aç"
+                                        Click="ReleaseNotesButton_Click" />
+                            </WrapPanel>
+                        </StackPanel>
                     </Border>
 
                     <Button Style="{StaticResource DangerOutlineButtonStyle}"

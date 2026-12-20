@@ -19,7 +19,7 @@ Arka planda sistem tepsisinde (System Tray) sessizce çalışır; global kısayo
 * **★ Sabitlenenler:** Sık kullandığınız araçları kart üzerindeki yıldız (`☆/★`) ikonuyla veya sağ tık menüsüyle en üstteki **Sabitlenenler** grubuna sabitleyebilirsiniz.
 * **Fold / Unfold ve Tercih Saklama:** Kategori başlıklarına tıklayarak tek tek veya arama kutusunun yanındaki **`⊟` / `⊞`** butonuyla tümünü tek tıkla katlayıp açabilirsiniz; katlama ve sabitleme tercihleriniz `%AppData%\Shortcut\settings.json` dosyasında saklanır.
 * **Akıllı Arama:** Açıldığı anda arama kutusuna odaklanır (`şifre`, `xml`, `görsel`, `format` vb. araç veya kategori adı yazıp `Enter` ile açabilirsiniz). Arama sırasında katlı kategoriler geçici olarak açılır, aramayı temizlediğinizde kayıtlı düzeninize geri döner.
-* Sağ üstteki **⚙ Ayarlar** ikonu üzerinden **Windows ile Başlat** ve **Başlangıç Bildirimi** seçeneklerini yönetebilirsiniz.
+* Sağ üstteki **⚙ Ayarlar** ikonu üzerinden **Windows ile Başlat**, **Başlangıç Bildirimi**, **Otomatik Güncelleme Kontrolü** ve tek tıkla **Sürüm & Güncelleme** (GitHub Releases üzerinden indirip otomatik değiştirme) seçeneklerini yönetebilirsiniz.
 
 #### 2. Şifre Üretici (`Ctrl + Alt + P`)
 * `System.Security.Cryptography.RandomNumberGenerator` kullanarak kriptografik olarak güvenli şifreler üretir.
@@ -168,6 +168,7 @@ shortcut/
 │   ├── HotkeyManager.cs             # Win32 RegisterHotKey + HWND_MESSAGE dinleyicisi
 │   ├── SettingsService.cs           # JSON tabanlı ayar kalıcılığı (%AppData%)
 │   ├── StartupManager.cs            # HKCU Run anahtarı ile Windows başlangıç yönetimi
+│   ├── UpdateService.cs             # GitHub Releases sürüm kontrolü, doğrulamalı indirme ve kendini güncelleme
 │   └── ClipboardHelper.cs           # Kilit çakışmalarına karşı yeniden denemeli pano yardımcısı
 ├── Tools/
 │   ├── PasswordGenerator/           # Kriptografik şifre üretici aracı ve görünümü

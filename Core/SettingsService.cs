@@ -8,6 +8,7 @@ namespace Shortcut.Core;
 public sealed class AppSettings
 {
     public bool ShowStartupNotification { get; set; } = true;
+    public bool AutoCheckUpdates { get; set; } = true;
     public PasswordOptions PasswordGenerator { get; set; } = new();
     public List<string> RecentColors { get; set; } = [];
     public TextExpanderSettings TextExpander { get; set; } = new();

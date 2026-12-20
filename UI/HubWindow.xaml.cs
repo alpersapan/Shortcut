@@ -105,9 +105,23 @@ public partial class HubWindow : Window
     private readonly Action<ITool> _onSelectTool;
     private readonly Action _onExit;
 
+    private static readonly SolidColorBrush UpdateNeutralBrush = CreateFrozenBrush(139, 147, 167);
+    private static readonly SolidColorBrush UpdateReadyBrush = CreateFrozenBrush(147, 197, 253);
+    private static readonly SolidColorBrush UpdateSuccessBrush = CreateFrozenBrush(74, 222, 128);
+    private static readonly SolidColorBrush UpdateErrorBrush = CreateFrozenBrush(252, 165, 165);
+
     private bool _allowRealClose;
     private DateTime _lastHiddenUtc = DateTime.MinValue;
     private string? _lastSelectedToolId;
+    private ReleaseUpdateInfo? _availableUpdate;
+    private bool _isUpdateBusy;
+
+    private static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
 
     public event Action? Hidden;
 
@@ -134,6 +148,7 @@ public partial class HubWindow : Window
 
         Icon = AppIconProvider.GetWpfIcon();
         HubHotkeyText.Text = hubHotkey.DisplayText;
+        CurrentVersionBadgeText.Text = UpdateService.FormatVersion(UpdateService.GetCurrentVersion());
         ApplyFilter(string.Empty);
     }
 
@@ -450,6 +465,23 @@ public partial class HubWindow : Window
     {
         StartupCheckBox.IsChecked = StartupManager.IsEnabled();
         StartupAlertCheckBox.IsChecked = _settings.ShowStartupNotification;
+        AutoUpdateCheckBox.IsChecked = _settings.AutoCheckUpdates;
+    }
+
+    public void NotifyAvailableUpdate(ReleaseUpdateInfo update)
+    {
+        _availableUpdate = update;
+        UpdateBadgeDot.Visibility = Visibility.Visible;
+
+        string sizePart = update.AssetSizeBytes > 0
+            ? $" ({update.AssetSizeBytes / (1024.0 * 1024.0):F1} MB)"
+            : string.Empty;
+
+        UpdateStatusText.Foreground = UpdateReadyBrush;
+        UpdateStatusText.Text = $"Yeni sürüm hazır: {UpdateService.FormatVersion(update.LatestVersion)}{sizePart}";
+        InstallUpdateButton.Content = $"⬇ Güncelle ({UpdateService.FormatVersion(update.LatestVersion)})";
+        InstallUpdateButton.Visibility = Visibility.Visible;
+        ReleaseNotesButton.Visibility = Visibility.Visible;
     }
 
     private void PositionBottomRight()
@@ -645,6 +677,119 @@ public partial class HubWindow : Window
         _settings.ShowStartupNotification = StartupAlertCheckBox.IsChecked == true;
         _settingsService.Save(_settings);
     }
+
+    private void AutoUpdateCheckBox_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.AutoCheckUpdates = AutoUpdateCheckBox.IsChecked == true;
+        _settingsService.Save(_settings);
+    }
+
+    private async void CheckUpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isUpdateBusy)
+        {
+            return;
+        }
+
+        _isUpdateBusy = true;
+        CheckUpdateButton.IsEnabled = false;
+        InstallUpdateButton.IsEnabled = false;
+        UpdateProgressBar.Visibility = Visibility.Collapsed;
+        UpdateStatusText.Foreground = UpdateNeutralBrush;
+        UpdateStatusText.Text = "Güncellemeler kontrol ediliyor...";
+
+        try
+        {
+            UpdateCheckResult result = await UpdateService.CheckForUpdatesAsync();
+            if (!result.Succeeded)
+            {
+                UpdateStatusText.Foreground = UpdateErrorBrush;
+                UpdateStatusText.Text = result.ErrorMessage ?? "Güncelleme kontrol edilemedi.";
+                return;
+            }
+
+            if (result.HasUpdate && result.Update is not null)
+            {
+                NotifyAvailableUpdate(result.Update);
+            }
+            else
+            {
+                _availableUpdate = null;
+                UpdateBadgeDot.Visibility = Visibility.Collapsed;
+                InstallUpdateButton.Visibility = Visibility.Collapsed;
+                ReleaseNotesButton.Visibility = Visibility.Collapsed;
+                UpdateStatusText.Foreground = UpdateSuccessBrush;
+                UpdateStatusText.Text = $"Güncel sürümü kullanıyorsunuz ({UpdateService.FormatVersion(result.CurrentVersion)}) ✓";
+            }
+        }
+        finally
+        {
+            _isUpdateBusy = false;
+            CheckUpdateButton.IsEnabled = true;
+            InstallUpdateButton.IsEnabled = true;
+        }
+    }
+
+    private async void InstallUpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isUpdateBusy || _availableUpdate is null)
+        {
+            return;
+        }
+
+        if (!UpdateService.CanSelfReplaceCurrentExecutable(out string? devReason))
+        {
+            UpdateStatusText.Foreground = UpdateErrorBrush;
+            UpdateStatusText.Text = devReason ?? "Bu ortamda otomatik güncelleme desteklenmiyor.";
+            ReleaseNotesButton.Visibility = Visibility.Visible;
+            return;
+        }
+
+        _isUpdateBusy = true;
+        CheckUpdateButton.IsEnabled = false;
+        InstallUpdateButton.IsEnabled = false;
+        UpdateProgressBar.Value = 0;
+        UpdateProgressBar.Visibility = Visibility.Visible;
+        UpdateStatusText.Foreground = UpdateReadyBrush;
+        UpdateStatusText.Text = $"İndiriliyor ({UpdateService.FormatVersion(_availableUpdate.LatestVersion)})... %0";
+
+        try
+        {
+            var progress = new Progress<double>(ratio =>
+            {
+                int pct = (int)Math.Round(ratio * 100);
+                UpdateProgressBar.Value = pct;
+                UpdateStatusText.Text = $"İndiriliyor ({UpdateService.FormatVersion(_availableUpdate.LatestVersion)})... %{pct}";
+            });
+
+            string downloadedPath = await UpdateService.DownloadUpdateAsync(_availableUpdate, progress);
+            UpdateStatusText.Text = "Güncelleme uygulanıyor, Shortcut yeniden başlatılacak...";
+
+            if (UpdateService.LaunchSelfReplaceHelper(downloadedPath, out string? launchErr))
+            {
+                _onExit();
+                return;
+            }
+
+            UpdateStatusText.Foreground = UpdateErrorBrush;
+            UpdateStatusText.Text = launchErr ?? "Güncelleme başlatılamadı.";
+        }
+        catch (Exception ex)
+        {
+            UpdateStatusText.Foreground = UpdateErrorBrush;
+            UpdateStatusText.Text = $"İndirme hatası: {ex.Message}";
+        }
+        finally
+        {
+            _isUpdateBusy = false;
+            CheckUpdateButton.IsEnabled = true;
+            InstallUpdateButton.IsEnabled = true;
+            UpdateProgressBar.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void ReleaseNotesButton_Click(object sender, RoutedEventArgs e) =>
+        UpdateService.OpenReleasePage(_availableUpdate?.ReleasePageUrl);
 
     private void ExitButton_Click(object sender, RoutedEventArgs e)
     {
