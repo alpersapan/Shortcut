@@ -11,6 +11,8 @@ public sealed class AppSettings
     public PasswordOptions PasswordGenerator { get; set; } = new();
     public List<string> RecentColors { get; set; } = [];
     public TextExpanderSettings TextExpander { get; set; } = new();
+    public List<string> CollapsedCategories { get; set; } = [];
+    public List<string> PinnedToolIds { get; set; } = [];
 }
 
 public sealed class SettingsService
@@ -49,6 +51,8 @@ public sealed class SettingsService
             settings.RecentColors ??= [];
             settings.TextExpander ??= new TextExpanderSettings();
             settings.TextExpander.EnsureDefaults();
+            settings.CollapsedCategories ??= [];
+            settings.PinnedToolIds ??= [];
             return settings;
         }
         catch

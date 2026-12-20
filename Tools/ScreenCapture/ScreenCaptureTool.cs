@@ -11,6 +11,7 @@ public sealed class ScreenCaptureTool : ITool
     public string Id => "screen-capture";
     public string DisplayName => "Ekran Alıntısı";
     public string Subtitle => "Yakalama, sansür, çizim, sabitleme ve dışa aktarma";
+    public ToolCategory Category => ToolCategory.Gorsel;
     public string IconText => "CAP";
     public string AccentHex => "#A78BFA";
     public string SearchKeywords => "ekran alintisi screenshot snip capture sansur blur ok cizim pin sabitle gorsel resim png jpg ico base64";
@@ -25,6 +26,11 @@ public sealed class ScreenCaptureTool : ITool
     }
 
     public void OnShown() => _view?.OnShown();
+
+    public void OnHidden() => _view?.OnHidden();
+
+    public Task<bool> CaptureRegionDirectAsync(bool waitBeforeCapture) =>
+        _view?.CaptureRegionDirectAsync(waitBeforeCapture) ?? Task.FromResult(false);
 
     public bool HandleKeyDown(KeyEventArgs e) => _view?.HandleKeyDown(e) ?? false;
 }

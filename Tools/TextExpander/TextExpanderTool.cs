@@ -14,6 +14,7 @@ public sealed class TextExpanderTool(
     public string Id => "text-expander";
     public string DisplayName => "Kısa Kod Genişletici";
     public string Subtitle => ";mail, ;tarih, ;pw gibi akıllı metin kısayolları";
+    public ToolCategory Category => ToolCategory.Metinsel;
     public string IconText => ";T";
     public string AccentHex => "#22D3EE";
     public string SearchKeywords => "text expander kisa kod snippet sablon otomatik yazma metin tarih pano sifre imza iban";

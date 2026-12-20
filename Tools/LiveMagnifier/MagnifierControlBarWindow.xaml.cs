@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
+using Shortcut.Core;
 
 namespace Shortcut.Tools.LiveMagnifier;
 
@@ -8,6 +10,7 @@ public partial class MagnifierControlBarWindow : Window
 {
     private readonly MagnifierLensWindow _lens;
     private readonly Action _onCloseSession;
+    private readonly SolidColorBrush _swatchBrush = new(Color.FromRgb(56, 189, 248));
 
     public MagnifierControlBarWindow(MagnifierLensWindow lens, Action onCloseSession)
     {
@@ -15,9 +18,18 @@ public partial class MagnifierControlBarWindow : Window
         _onCloseSession = onCloseSession;
 
         InitializeComponent();
+        CenterColorSwatch.Background = _swatchBrush;
 
         _lens.FrozenChanged += isFrozen =>
-            Dispatcher.Invoke(() => FreezeToggle.IsChecked = isFrozen);
+            Dispatcher.BeginInvoke(() => FreezeToggle.IsChecked = isFrozen);
+        _lens.ZoomChanged += zoom =>
+            Dispatcher.BeginInvoke(() => ZoomValueText.Text = $"{zoom:0.#}x");
+        _lens.CenterColorChanged += (color, hex) =>
+            Dispatcher.BeginInvoke(() =>
+            {
+                _swatchBrush.Color = color;
+                CenterHexText.Text = hex;
+            });
 
         Loaded += (_, _) => PositionTopCenter();
     }
@@ -85,6 +97,27 @@ public partial class MagnifierControlBarWindow : Window
 
     private void FreezeToggle_Click(object sender, RoutedEventArgs e) =>
         _lens.SetFrozen(FreezeToggle.IsChecked == true);
+
+    private async void CopyHexButton_Click(object sender, RoutedEventArgs e)
+    {
+        string hex = _lens.CenterHex;
+        if (ClipboardHelper.TrySetText(hex))
+        {
+            CenterHexText.Text = "Kopyalandı ✓";
+            await Task.Delay(900);
+            CenterHexText.Text = _lens.CenterHex;
+        }
+    }
+
+    private async void CopyImageButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_lens.TryCopyMagnifiedImage())
+        {
+            CopyImageButton.Content = "✓";
+            await Task.Delay(900);
+            CopyImageButton.Content = "📷";
+        }
+    }
 
     private void CloseButton_Click(object sender, RoutedEventArgs e) =>
         _onCloseSession();

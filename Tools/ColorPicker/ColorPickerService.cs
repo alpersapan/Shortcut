@@ -124,6 +124,62 @@ public static partial class ColorPickerService
         return (lighter + 0.05) / (darker + 0.05);
     }
 
+    public static RgbColor FromHsl(double h, double sPercent, double lPercent)
+    {
+        h = ((h % 360.0) + 360.0) % 360.0;
+        double s = Math.Clamp(sPercent, 0, 100) / 100.0;
+        double l = Math.Clamp(lPercent, 0, 100) / 100.0;
+
+        double c = (1.0 - Math.Abs((2.0 * l) - 1.0)) * s;
+        double x = c * (1.0 - Math.Abs(((h / 60.0) % 2.0) - 1.0));
+        double m = l - (c / 2.0);
+
+        (double r1, double g1, double b1) = h switch
+        {
+            < 60 => (c, x, 0.0),
+            < 120 => (x, c, 0.0),
+            < 180 => (0.0, c, x),
+            < 240 => (0.0, x, c),
+            < 300 => (x, 0.0, c),
+            _ => (c, 0.0, x)
+        };
+
+        return new RgbColor(
+            (byte)Math.Clamp(Math.Round((r1 + m) * 255.0), 0, 255),
+            (byte)Math.Clamp(Math.Round((g1 + m) * 255.0), 0, 255),
+            (byte)Math.Clamp(Math.Round((b1 + m) * 255.0), 0, 255));
+    }
+
+    public static IReadOnlyList<(string Label, RgbColor Color)> GenerateShades(RgbColor baseColor)
+    {
+        (int h, int s, _) = ToHsl(baseColor);
+        (string label, double l)[] steps =
+        [
+            ("50", 95), ("100", 88), ("200", 78), ("300", 67), ("400", 56),
+            ("500", 47), ("600", 38), ("700", 30), ("800", 22), ("900", 14)
+        ];
+
+        var result = new List<(string, RgbColor)>(steps.Length);
+        foreach ((string label, double l) in steps)
+        {
+            result.Add((label, FromHsl(h, s, l)));
+        }
+
+        return result;
+    }
+
+    public static IReadOnlyList<(string Label, RgbColor Color)> GenerateHarmonies(RgbColor baseColor)
+    {
+        (int h, int s, int l) = ToHsl(baseColor);
+        return
+        [
+            ("Tamamlayıcı", FromHsl(h + 180, s, l)),
+            ("Analog −", FromHsl(h - 30, s, l)),
+            ("Analog +", FromHsl(h + 30, s, l)),
+            ("Üçlü", FromHsl(h + 120, s, l))
+        ];
+    }
+
     private static double GetRelativeLuminance(RgbColor c)
     {
         static double Linearize(byte channel)

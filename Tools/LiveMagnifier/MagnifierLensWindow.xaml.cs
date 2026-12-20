@@ -27,12 +27,16 @@ public partial class MagnifierLensWindow : Window
     private const uint SwpNoActivate = 0x0010;
     private const uint SwpShowWindow = 0x0040;
     private const int Srccopy = 0x00CC0020;
+    private const int WhMouseLl = 14;
+    private const int WmMouseWheel = 0x020A;
     private const int VkMButton = 0x04;
     private const int VkControl = 0x11;
     private const int VkLControl = 0xA2;
     private const int VkRControl = 0xA3;
 
     private readonly DispatcherTimer _frameTimer;
+    private readonly LowLevelMouseProc _mouseWheelHookProc;
+    private IntPtr _mouseHookHandle;
 
     private IntPtr _hwnd;
     private double _dpiScaleX = 1.0;
@@ -49,8 +53,26 @@ public partial class MagnifierLensWindow : Window
     private bool _wasCtrlDown;
     private bool _ctrlCombinedWithOtherKey;
     private bool _isClosed;
+    private int _lastCursorX = int.MinValue;
+    private int _lastCursorY = int.MinValue;
+    private int _stationaryTickCount;
+
+    private static readonly SolidColorBrush FrozenBezelBrush = CreateFrozenBrush(250, 204, 21);
+    private static readonly SolidColorBrush LiveBezelBrush = CreateFrozenBrush(56, 189, 248);
+
+    private static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
+    private Color _centerColor = Colors.Transparent;
+    private string _centerHex = "#000000";
 
     public event Action<bool>? FrozenChanged;
+    public event Action<double>? ZoomChanged;
+    public event Action<Color, string>? CenterColorChanged;
 
     // Reusable capture buffers to avoid per-frame allocations at 60fps
     private Drawing.Bitmap? _captureBitmap;
@@ -63,6 +85,7 @@ public partial class MagnifierLensWindow : Window
     {
         InitializeComponent();
 
+        _mouseWheelHookProc = MouseWheelHookProc;
         _frameTimer = new DispatcherTimer(DispatcherPriority.Render)
         {
             Interval = TimeSpan.FromMilliseconds(16)
@@ -71,6 +94,38 @@ public partial class MagnifierLensWindow : Window
     }
 
     public double Zoom => _zoom;
+    public string CenterHex => _centerHex;
+
+    public bool TryCopyMagnifiedImage()
+    {
+        if (_wpfBitmap is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            int targetSize = Math.Max(128, (int)Math.Round(_lensDiameterDip * _dpiScaleX));
+            var dv = new DrawingVisual();
+            using (DrawingContext dc = dv.RenderOpen())
+            {
+                RenderOptions.SetBitmapScalingMode(
+                    dv,
+                    _pixelMode ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
+                dc.DrawImage(_wpfBitmap, new Rect(0, 0, targetSize, targetSize));
+            }
+
+            var rtb = new RenderTargetBitmap(targetSize, targetSize, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(dv);
+            rtb.Freeze();
+            Clipboard.SetImage(rtb);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     public double SetZoom(double newZoom)
     {
@@ -81,6 +136,7 @@ public partial class MagnifierLensWindow : Window
 
         _zoom = Math.Clamp(Math.Round(newZoom, 1), 1.5, 10.0);
         UpdateBadgeText();
+        ZoomChanged?.Invoke(_zoom);
         if (_isFrozen)
         {
             CaptureAndRenderAt(_frozenPoint, moveWindow: false);
@@ -149,8 +205,7 @@ public partial class MagnifierLensWindow : Window
             _frozenPoint = pt;
         }
 
-        OuterBezel.BorderBrush = new SolidColorBrush(
-            frozen ? Color.FromRgb(250, 204, 21) : Color.FromRgb(56, 189, 248));
+        OuterBezel.BorderBrush = frozen ? FrozenBezelBrush : LiveBezelBrush;
         ZoomBadge.BorderBrush = OuterBezel.BorderBrush;
         UpdateBadgeText();
         FrozenChanged?.Invoke(frozen);
@@ -185,7 +240,32 @@ public partial class MagnifierLensWindow : Window
         ApplyLensGeometry();
         UpdateBadgeText();
         CaptureAndRenderAtCursor();
+        _mouseHookHandle = SetWindowsHookEx(WhMouseLl, _mouseWheelHookProc, IntPtr.Zero, 0);
         _frameTimer.Start();
+    }
+
+    private IntPtr MouseWheelHookProc(int nCode, IntPtr wParam, IntPtr lParam)
+    {
+        if (nCode >= 0 && !_isClosed && wParam == (IntPtr)WmMouseWheel)
+        {
+            bool ctrlDown = (GetAsyncKeyState(VkControl) & 0x8000) != 0;
+            if (ctrlDown)
+            {
+                _ctrlCombinedWithOtherKey = true;
+                MsLlHookStruct info = Marshal.PtrToStructure<MsLlHookStruct>(lParam);
+                short delta = (short)((info.MouseData >> 16) & 0xFFFF);
+                if (delta != 0)
+                {
+                    double step = delta > 0
+                        ? (_zoom >= 4.0 ? 1.0 : 0.5)
+                        : -(_zoom > 4.0 ? 1.0 : 0.5);
+                    Dispatcher.BeginInvoke(() => SetZoom(_zoom + step));
+                    return (IntPtr)1;
+                }
+            }
+        }
+
+        return CallNextHookEx(_mouseHookHandle, nCode, wParam, lParam);
     }
 
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
@@ -230,7 +310,29 @@ public partial class MagnifierLensWindow : Window
             return;
         }
 
-        CaptureAndRenderAtCursor();
+        if (!GetCursorPos(out NativePoint cursor))
+        {
+            return;
+        }
+
+        // Full 60fps while moving the cursor; drop to ~20fps when stationary to save CPU while still updating live content.
+        bool moved = cursor.X != _lastCursorX || cursor.Y != _lastCursorY;
+        if (!moved)
+        {
+            _stationaryTickCount++;
+            if (_stationaryTickCount % 3 != 0)
+            {
+                return;
+            }
+        }
+        else
+        {
+            _lastCursorX = cursor.X;
+            _lastCursorY = cursor.Y;
+            _stationaryTickCount = 0;
+        }
+
+        CaptureAndRenderAt(cursor, moveWindow: moved);
     }
 
     private void CheckFreezeShortcuts()
@@ -244,9 +346,10 @@ public partial class MagnifierLensWindow : Window
 
         _wasMiddleDown = middleDown;
 
-        // Clean solo Ctrl tap (without any other key) toggles freeze right where cursor is pointing
+        // Clean solo Ctrl tap (without any other key) toggles freeze right where cursor is pointing.
+        // Only scan other keys when Ctrl is physically pressed (avoids ~15,000 P/Invokes/sec when idle!).
         bool ctrlDown = (GetAsyncKeyState(VkControl) & 0x8000) != 0;
-        bool otherKeyDown = IsAnyNonControlKeyPressed();
+        bool otherKeyDown = ctrlDown && IsAnyNonControlKeyPressed();
 
         if (ctrlDown && !_wasCtrlDown)
         {
@@ -350,6 +453,19 @@ public partial class MagnifierLensWindow : Window
                 _pixelBuffer[i] = 255;
             }
 
+            // Sample center pixel color for instant HEX display/copy
+            int centerIdx = (((sampleH / 2) * sampleW) + (sampleW / 2)) * 4;
+            if (centerIdx >= 0 && centerIdx + 2 < _pixelBuffer.Length)
+            {
+                Color c = Color.FromRgb(_pixelBuffer[centerIdx + 2], _pixelBuffer[centerIdx + 1], _pixelBuffer[centerIdx]);
+                if (c != _centerColor)
+                {
+                    _centerColor = c;
+                    _centerHex = $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+                    CenterColorChanged?.Invoke(c, _centerHex);
+                }
+            }
+
             _wpfBitmap.WritePixels(
                 new Int32Rect(0, 0, sampleW, sampleH),
                 _pixelBuffer,
@@ -398,6 +514,12 @@ public partial class MagnifierLensWindow : Window
     {
         _isClosed = true;
         _frameTimer.Stop();
+        if (_mouseHookHandle != IntPtr.Zero)
+        {
+            UnhookWindowsHookEx(_mouseHookHandle);
+            _mouseHookHandle = IntPtr.Zero;
+        }
+
         _captureBitmap?.Dispose();
         _captureBitmap = null;
     }
@@ -429,12 +551,33 @@ public partial class MagnifierLensWindow : Window
         return false;
     }
 
+    private delegate IntPtr LowLevelMouseProc(int nCode, IntPtr wParam, IntPtr lParam);
+
     [StructLayout(LayoutKind.Sequential)]
     private struct NativePoint
     {
         public int X;
         public int Y;
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MsLlHookStruct
+    {
+        public NativePoint Pt;
+        public uint MouseData;
+        public uint Flags;
+        public uint Time;
+        public IntPtr DwExtraInfo;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelMouseProc lpfn, IntPtr hMod, uint dwThreadId);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool UnhookWindowsHookEx(IntPtr hhk);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
 
     [DllImport("user32.dll")]
     private static extern bool GetCursorPos(out NativePoint lpPoint);

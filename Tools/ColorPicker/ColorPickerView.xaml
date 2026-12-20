@@ -76,11 +76,8 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid Margin="18,16">
+    <Grid Margin="18,14,14,14">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
@@ -91,176 +88,283 @@
                 Grid.Row="0"
                 Style="{StaticResource PickPrimaryButtonStyle}"
                 Content="🎯  Ekrandan Renk Seç  (P)"
-                Margin="0,0,0,12"
+                Margin="0,0,4,10"
                 Click="PickFromScreenButton_Click" />
 
-        <!-- Color Preview Banner + Editable Hex Input -->
-        <Border Grid.Row="1"
-                Background="{StaticResource CardSurfaceBrush}"
-                BorderBrush="{StaticResource CardBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="10"
-                Padding="12"
-                Margin="0,0,0,12">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="92" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <Border x:Name="PreviewSwatchBorder"
-                        Grid.Column="0"
-                        Height="68"
-                        CornerRadius="8"
-                        BorderBrush="#464E66"
+        <ScrollViewer Grid.Row="1"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      Padding="0,0,4,0">
+            <StackPanel>
+                <!-- Color Preview Banner + Editable Hex Input -->
+                <Border Background="{StaticResource CardSurfaceBrush}"
+                        BorderBrush="{StaticResource CardBorderBrush}"
                         BorderThickness="1"
-                        Background="#4F8CFF"
-                        Margin="0,0,12,0">
-                    <TextBlock x:Name="SwatchOverlayText"
-                               Text="#4F8CFF"
-                               Foreground="White"
-                               FontFamily="Cascadia Mono, Consolas"
-                               FontSize="11.5"
-                               FontWeight="Bold"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center" />
+                        CornerRadius="10"
+                        Padding="12"
+                        Margin="0,0,0,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="92" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border x:Name="PreviewSwatchBorder"
+                                Grid.Column="0"
+                                Height="68"
+                                CornerRadius="8"
+                                BorderBrush="#464E66"
+                                BorderThickness="1"
+                                Background="#4F8CFF"
+                                Margin="0,0,12,0">
+                            <TextBlock x:Name="SwatchOverlayText"
+                                       Text="#4F8CFF"
+                                       Foreground="White"
+                                       FontFamily="Cascadia Mono, Consolas"
+                                       FontSize="11.5"
+                                       FontWeight="Bold"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Border>
+
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="Renk Kodu Girin (#HEX veya rgb)"
+                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                       FontSize="11"
+                                       Margin="0,0,0,5" />
+                            <Border Background="#13161E"
+                                    BorderBrush="#32384A"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Height="30">
+                                <TextBox x:Name="ColorInputTextBox"
+                                         Background="Transparent"
+                                         Foreground="{StaticResource PrimaryTextBrush}"
+                                         CaretBrush="#4F8CFF"
+                                         BorderThickness="0"
+                                         Padding="8,0"
+                                         VerticalContentAlignment="Center"
+                                         FontFamily="Cascadia Mono, Consolas"
+                                         FontSize="13"
+                                         FontWeight="SemiBold"
+                                         TextChanged="ColorInputTextBox_TextChanged" />
+                            </Border>
+                            <TextBlock x:Name="ContrastInfoText"
+                                       Foreground="#7D8599"
+                                       FontSize="10.5"
+                                       Margin="0,5,0,0"
+                                       Text="Kontrast — Beyaz: 3.1:1 • Siyah: 6.7:1" />
+                        </StackPanel>
+                    </Grid>
                 </Border>
 
-                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Text="Renk Kodu Girin (#HEX veya rgb)"
+                <!-- Fine-Tune RGB Sliders -->
+                <Border Background="{StaticResource CardSurfaceBrush}"
+                        BorderBrush="{StaticResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="12,8"
+                        Margin="0,0,0,10">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="22" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="34" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="R" Foreground="#F87171" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" />
+                        <Slider x:Name="RedSlider" Grid.Row="0" Grid.Column="1" Minimum="0" Maximum="255" IsSnapToTickEnabled="True" TickFrequency="1" Margin="6,2" ValueChanged="RgbSlider_ValueChanged" />
+                        <TextBlock x:Name="RedValueText" Grid.Row="0" Grid.Column="2" Text="79" Foreground="#E5E7EB" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center" />
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="G" Foreground="#4ADE80" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" />
+                        <Slider x:Name="GreenSlider" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="255" IsSnapToTickEnabled="True" TickFrequency="1" Margin="6,2" ValueChanged="RgbSlider_ValueChanged" />
+                        <TextBlock x:Name="GreenValueText" Grid.Row="1" Grid.Column="2" Text="140" Foreground="#E5E7EB" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center" />
+
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="B" Foreground="#60A5FA" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" />
+                        <Slider x:Name="BlueSlider" Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="255" IsSnapToTickEnabled="True" TickFrequency="1" Margin="6,2" ValueChanged="RgbSlider_ValueChanged" />
+                        <TextBlock x:Name="BlueValueText" Grid.Row="2" Grid.Column="2" Text="255" Foreground="#E5E7EB" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+
+                <!-- Copyable Color Formats -->
+                <Border Background="{StaticResource CardSurfaceBrush}"
+                        BorderBrush="{StaticResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="12,8"
+                        Margin="0,0,0,10">
+                    <StackPanel>
+                        <Grid Margin="0,2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="52" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="HEX" Foreground="{StaticResource SecondaryTextBrush}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <TextBlock x:Name="HexFormatText" Grid.Column="1" Text="#4F8CFF" Foreground="{StaticResource PrimaryTextBrush}" FontFamily="Cascadia Mono, Consolas" FontSize="12.5" VerticalAlignment="Center" />
+                            <Button Grid.Column="2" Style="{StaticResource CopyMiniButtonStyle}" Content="Kopyala" Click="CopyHex_Click" />
+                        </Grid>
+
+                        <Grid Margin="0,4,0,2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="52" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="RGB" Foreground="{StaticResource SecondaryTextBrush}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <TextBlock x:Name="RgbFormatText" Grid.Column="1" Text="rgb(79, 140, 255)" Foreground="{StaticResource PrimaryTextBrush}" FontFamily="Cascadia Mono, Consolas" FontSize="12.5" VerticalAlignment="Center" />
+                            <Button Grid.Column="2" Style="{StaticResource CopyMiniButtonStyle}" Content="Kopyala" Click="CopyRgb_Click" />
+                        </Grid>
+
+                        <Grid Margin="0,4,0,2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="52" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="HSL" Foreground="{StaticResource SecondaryTextBrush}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <TextBlock x:Name="HslFormatText" Grid.Column="1" Text="hsl(219, 100%, 65%)" Foreground="{StaticResource PrimaryTextBrush}" FontFamily="Cascadia Mono, Consolas" FontSize="12.5" VerticalAlignment="Center" />
+                            <Button Grid.Column="2" Style="{StaticResource CopyMiniButtonStyle}" Content="Kopyala" Click="CopyHsl_Click" />
+                        </Grid>
+
+                        <Grid Margin="0,4,0,2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="52" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="C#" Foreground="{StaticResource SecondaryTextBrush}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <TextBlock x:Name="WpfFormatText" Grid.Column="1" Text="Color.FromRgb(79, 140, 255)" Foreground="{StaticResource PrimaryTextBrush}" FontFamily="Cascadia Mono, Consolas" FontSize="12" VerticalAlignment="Center" />
+                            <Button Grid.Column="2" Style="{StaticResource CopyMiniButtonStyle}" Content="Kopyala" Click="CopyWpf_Click" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Auto Shades & Color Harmonies -->
+                <Border Background="{StaticResource CardSurfaceBrush}"
+                        BorderBrush="{StaticResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="12,9"
+                        Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="Otomatik Ton Skalası (50–900)  •  Tık: Kopyala, Sağ Tık: Seç"
+                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                   FontSize="10.5"
+                                   Margin="0,0,0,6" />
+                        <UniformGrid x:Name="ShadesStripPanel" Rows="1" Columns="10" Height="28" Margin="0,0,0,8" />
+
+                        <TextBlock Text="Uyumlu Palet"
+                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                   FontSize="10.5"
+                                   Margin="0,0,0,5" />
+                        <UniformGrid x:Name="HarmoniesPanel" Rows="1" Columns="4" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Two-Color WCAG AA/AAA Contrast Checker -->
+                <Border Background="{StaticResource CardSurfaceBrush}"
+                        BorderBrush="{StaticResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="12,9"
+                        Margin="0,0,0,10">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,7">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="İki Renk Kontrast Testi (WCAG)"
+                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                       FontSize="10.5"
+                                       VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <Button Style="{StaticResource CopyMiniButtonStyle}"
+                                        Height="22"
+                                        Padding="7,0"
+                                        FontSize="10.5"
+                                        Content="Metne Ata"
+                                        Margin="0,0,4,0"
+                                        Click="AssignContrastFg_Click" />
+                                <Button Style="{StaticResource CopyMiniButtonStyle}"
+                                        Height="22"
+                                        Padding="7,0"
+                                        FontSize="10.5"
+                                        Content="Zemine Ata"
+                                        Margin="0,0,4,0"
+                                        Click="AssignContrastBg_Click" />
+                                <Button Style="{StaticResource CopyMiniButtonStyle}"
+                                        Height="22"
+                                        Padding="7,0"
+                                        FontSize="10.5"
+                                        Content="⇄"
+                                        ToolTip="Metin ve zemin rengini değiştir"
+                                        Click="SwapContrastColors_Click" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border x:Name="ContrastPreviewBox"
+                                    Grid.Column="0"
+                                    CornerRadius="7"
+                                    BorderBrush="#353C50"
+                                    BorderThickness="1"
+                                    Padding="10,7"
+                                    Background="#151820"
+                                    Margin="0,0,10,0">
+                                <TextBlock x:Name="ContrastPreviewText"
+                                           Text="Örnek Metin Aa  •  #F8FAFC / #151820"
+                                           Foreground="#F8FAFC"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" />
+                            </Border>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock x:Name="ContrastPairRatioText"
+                                           Text="16.8:1"
+                                           Foreground="#F3F4F6"
+                                           FontFamily="Cascadia Mono, Consolas"
+                                           FontSize="12"
+                                           FontWeight="Bold"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,6,0" />
+                                <Border x:Name="WcagAaBadge" CornerRadius="4" Padding="5,2" Margin="0,0,4,0" Background="#14532D">
+                                    <TextBlock x:Name="WcagAaText" Text="AA ✓" Foreground="#86EFAC" FontSize="10" FontWeight="Bold" />
+                                </Border>
+                                <Border x:Name="WcagAaaBadge" CornerRadius="4" Padding="5,2" Background="#14532D">
+                                    <TextBlock x:Name="WcagAaaText" Text="AAA ✓" Foreground="#86EFAC" FontSize="10" FontWeight="Bold" />
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Recent Colors Palette -->
+                <StackPanel Margin="0,0,0,4">
+                    <TextBlock Text="Son Seçilen Renkler"
                                Foreground="{StaticResource SecondaryTextBrush}"
                                FontSize="11"
-                               Margin="0,0,0,5" />
-                    <Border Background="#13161E"
-                            BorderBrush="#32384A"
-                            BorderThickness="1"
-                            CornerRadius="6"
-                            Height="30">
-                        <TextBox x:Name="ColorInputTextBox"
-                                 Background="Transparent"
-                                 Foreground="{StaticResource PrimaryTextBrush}"
-                                 CaretBrush="#4F8CFF"
-                                 BorderThickness="0"
-                                 Padding="8,0"
-                                 VerticalContentAlignment="Center"
-                                 FontFamily="Cascadia Mono, Consolas"
-                                 FontSize="13"
-                                 FontWeight="SemiBold"
-                                 TextChanged="ColorInputTextBox_TextChanged" />
-                    </Border>
-                    <TextBlock x:Name="ContrastInfoText"
-                               Foreground="#7D8599"
-                               FontSize="10.5"
-                               Margin="0,5,0,0"
-                               Text="Kontrast — Beyaz: 3.1:1 • Siyah: 6.7:1" />
+                               Margin="2,0,0,6" />
+                    <WrapPanel x:Name="RecentColorsPanel" />
                 </StackPanel>
-            </Grid>
-        </Border>
-
-        <!-- Fine-Tune RGB Sliders -->
-        <Border Grid.Row="2"
-                Background="{StaticResource CardSurfaceBrush}"
-                BorderBrush="{StaticResource CardBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="10"
-                Padding="12,9"
-                Margin="0,0,0,12">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="22" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="34" />
-                </Grid.ColumnDefinitions>
-
-                <TextBlock Grid.Row="0" Grid.Column="0" Text="R" Foreground="#F87171" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" />
-                <Slider x:Name="RedSlider" Grid.Row="0" Grid.Column="1" Minimum="0" Maximum="255" IsSnapToTickEnabled="True" TickFrequency="1" Margin="6,2" ValueChanged="RgbSlider_ValueChanged" />
-                <TextBlock x:Name="RedValueText" Grid.Row="0" Grid.Column="2" Text="79" Foreground="#E5E7EB" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center" />
-
-                <TextBlock Grid.Row="1" Grid.Column="0" Text="G" Foreground="#4ADE80" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" />
-                <Slider x:Name="GreenSlider" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="255" IsSnapToTickEnabled="True" TickFrequency="1" Margin="6,2" ValueChanged="RgbSlider_ValueChanged" />
-                <TextBlock x:Name="GreenValueText" Grid.Row="1" Grid.Column="2" Text="140" Foreground="#E5E7EB" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center" />
-
-                <TextBlock Grid.Row="2" Grid.Column="0" Text="B" Foreground="#60A5FA" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" />
-                <Slider x:Name="BlueSlider" Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="255" IsSnapToTickEnabled="True" TickFrequency="1" Margin="6,2" ValueChanged="RgbSlider_ValueChanged" />
-                <TextBlock x:Name="BlueValueText" Grid.Row="2" Grid.Column="2" Text="255" Foreground="#E5E7EB" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center" />
-            </Grid>
-        </Border>
-
-        <!-- Copyable Color Formats -->
-        <Border Grid.Row="3"
-                Background="{StaticResource CardSurfaceBrush}"
-                BorderBrush="{StaticResource CardBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="10"
-                Padding="12,8"
-                Margin="0,0,0,12">
-            <StackPanel>
-                <!-- HEX -->
-                <Grid Margin="0,2">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="52" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="HEX" Foreground="{StaticResource SecondaryTextBrush}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    <TextBlock x:Name="HexFormatText" Grid.Column="1" Text="#4F8CFF" Foreground="{StaticResource PrimaryTextBrush}" FontFamily="Cascadia Mono, Consolas" FontSize="12.5" VerticalAlignment="Center" />
-                    <Button Grid.Column="2" Style="{StaticResource CopyMiniButtonStyle}" Content="Kopyala" Click="CopyHex_Click" />
-                </Grid>
-
-                <!-- RGB -->
-                <Grid Margin="0,4,0,2">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="52" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="RGB" Foreground="{StaticResource SecondaryTextBrush}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    <TextBlock x:Name="RgbFormatText" Grid.Column="1" Text="rgb(79, 140, 255)" Foreground="{StaticResource PrimaryTextBrush}" FontFamily="Cascadia Mono, Consolas" FontSize="12.5" VerticalAlignment="Center" />
-                    <Button Grid.Column="2" Style="{StaticResource CopyMiniButtonStyle}" Content="Kopyala" Click="CopyRgb_Click" />
-                </Grid>
-
-                <!-- HSL -->
-                <Grid Margin="0,4,0,2">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="52" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="HSL" Foreground="{StaticResource SecondaryTextBrush}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    <TextBlock x:Name="HslFormatText" Grid.Column="1" Text="hsl(219, 100%, 65%)" Foreground="{StaticResource PrimaryTextBrush}" FontFamily="Cascadia Mono, Consolas" FontSize="12.5" VerticalAlignment="Center" />
-                    <Button Grid.Column="2" Style="{StaticResource CopyMiniButtonStyle}" Content="Kopyala" Click="CopyHsl_Click" />
-                </Grid>
-
-                <!-- WPF / C# -->
-                <Grid Margin="0,4,0,2">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="52" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="C#" Foreground="{StaticResource SecondaryTextBrush}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    <TextBlock x:Name="WpfFormatText" Grid.Column="1" Text="Color.FromRgb(79, 140, 255)" Foreground="{StaticResource PrimaryTextBrush}" FontFamily="Cascadia Mono, Consolas" FontSize="12" VerticalAlignment="Center" />
-                    <Button Grid.Column="2" Style="{StaticResource CopyMiniButtonStyle}" Content="Kopyala" Click="CopyWpf_Click" />
-                </Grid>
             </StackPanel>
-        </Border>
-
-        <!-- Recent Colors Palette -->
-        <StackPanel Grid.Row="4" VerticalAlignment="Top">
-            <TextBlock Text="Son Seçilen Renkler"
-                       Foreground="{StaticResource SecondaryTextBrush}"
-                       FontSize="11"
-                       Margin="2,0,0,6" />
-            <WrapPanel x:Name="RecentColorsPanel" />
-        </StackPanel>
+        </ScrollViewer>
 
         <!-- Footer Status & Hints -->
-        <Grid Grid.Row="5" Margin="2,8,2,0">
+        <Grid Grid.Row="2" Margin="2,8,4,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />

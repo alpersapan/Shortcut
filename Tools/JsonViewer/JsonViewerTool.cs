@@ -11,6 +11,7 @@ public sealed class JsonViewerTool : ITool
     public string Id => "json-viewer";
     public string DisplayName => "JSON Görüntüleyici";
     public string Subtitle => "Biçimlendirme, doğrulama ve ağaç görünümü";
+    public ToolCategory Category => ToolCategory.Goruntuleyici;
     public string IconText => "{}";
     public string AccentHex => "#34D399";
     public string SearchKeywords => "json format pretty minify jsonpath agac api rest";

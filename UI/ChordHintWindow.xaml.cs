@@ -8,10 +8,17 @@ namespace Shortcut.UI;
 
 public partial class ChordHintWindow : Window
 {
-    private static readonly SolidColorBrush KeyBadgeBg = new(Color.FromRgb(42, 46, 59));
-    private static readonly SolidColorBrush KeyBadgeBorder = new(Color.FromRgb(79, 140, 255));
-    private static readonly SolidColorBrush KeyTextBrush = new(Color.FromRgb(235, 242, 255));
-    private static readonly SolidColorBrush LabelTextBrush = new(Color.FromRgb(209, 213, 219));
+    private static readonly SolidColorBrush KeyBadgeBg = CreateFrozenBrush(42, 46, 59);
+    private static readonly SolidColorBrush KeyBadgeBorder = CreateFrozenBrush(79, 140, 255);
+    private static readonly SolidColorBrush KeyTextBrush = CreateFrozenBrush(235, 242, 255);
+    private static readonly SolidColorBrush LabelTextBrush = CreateFrozenBrush(209, 213, 219);
+
+    private static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
 
     private bool _allowRealClose;
 

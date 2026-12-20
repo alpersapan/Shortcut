@@ -46,6 +46,7 @@ public partial class PresentationCanvasWindow : Window
     private DateTime _ctrlDownUtc;
 
     private Polyline? _activeStroke;
+    private Point _strokeStartPoint;
     private bool _isDrawingStroke;
 
     public event Action? RequestExitDrawToPing;
@@ -90,6 +91,9 @@ public partial class PresentationCanvasWindow : Window
         var strokeBrush = new SolidColorBrush(color);
         var softFill = new SolidColorBrush(Color.FromArgb(40, color.R, color.G, color.B));
         var lighterFill = new SolidColorBrush(Color.FromArgb(26, color.R, color.G, color.B));
+        strokeBrush.Freeze();
+        softFill.Freeze();
+        lighterFill.Freeze();
 
         CursorHaloEllipse.Stroke = strokeBrush;
         CursorHaloEllipse.Fill = softFill;
@@ -233,8 +237,6 @@ public partial class PresentationCanvasWindow : Window
 
     private void TrackingTimer_Tick(object? sender, EventArgs e)
     {
-        UpdatePointerVisualsNow();
-
         if (_mode == PointerMode.LaserDraw)
         {
             return;
@@ -243,9 +245,17 @@ public partial class PresentationCanvasWindow : Window
         if (_mode == PointerMode.KeyPing)
         {
             UpdateCtrlPingState();
+            if (_ctrlBeaconActive)
+            {
+                UpdatePointerVisualsNow();
+            }
+
+            return;
         }
 
-        // Click ripples active in HaloRipple mode (and subtle feedback in KeyPing too if clicked while beacon active).
+        UpdatePointerVisualsNow();
+
+        // Click ripples active in HaloRipple mode.
         if (_mode == PointerMode.HaloRipple)
         {
             bool leftDown = (GetAsyncKeyState(VkLButton) & 0x8000) != 0;
@@ -269,7 +279,8 @@ public partial class PresentationCanvasWindow : Window
     private void UpdateCtrlPingState()
     {
         bool ctrlDown = (GetAsyncKeyState(VkControl) & 0x8000) != 0;
-        bool otherKeyDown = IsAnyNonControlKeyPressed();
+        // Only scan the 250 virtual keys when Ctrl is actually held down (cuts ~15,000 P/Invokes/sec to 60/sec when idle!).
+        bool otherKeyDown = ctrlDown && IsAnyNonControlKeyPressed();
 
         if (ctrlDown && !_wasCtrlDown)
         {
@@ -441,6 +452,7 @@ public partial class PresentationCanvasWindow : Window
         }
 
         Point pt = e.GetPosition(LaserLayer);
+        _strokeStartPoint = pt;
         _isDrawingStroke = true;
 
         var stroke = new Polyline
@@ -481,6 +493,33 @@ public partial class PresentationCanvasWindow : Window
         }
 
         Point pt = e.GetPosition(LaserLayer);
+        ModifierKeys mods = Keyboard.Modifiers;
+
+        // Shift = crisp straight laser line, Ctrl = crisp glowing laser highlight box!
+        if (mods.HasFlag(ModifierKeys.Control))
+        {
+            double x1 = Math.Min(_strokeStartPoint.X, pt.X);
+            double y1 = Math.Min(_strokeStartPoint.Y, pt.Y);
+            double x2 = Math.Max(_strokeStartPoint.X, pt.X);
+            double y2 = Math.Max(_strokeStartPoint.Y, pt.Y);
+
+            _activeStroke.Points.Clear();
+            _activeStroke.Points.Add(new Point(x1, y1));
+            _activeStroke.Points.Add(new Point(x2, y1));
+            _activeStroke.Points.Add(new Point(x2, y2));
+            _activeStroke.Points.Add(new Point(x1, y2));
+            _activeStroke.Points.Add(new Point(x1, y1));
+            return;
+        }
+
+        if (mods.HasFlag(ModifierKeys.Shift))
+        {
+            _activeStroke.Points.Clear();
+            _activeStroke.Points.Add(_strokeStartPoint);
+            _activeStroke.Points.Add(pt);
+            return;
+        }
+
         Point last = _activeStroke.Points[^1];
         if (Math.Abs(pt.X - last.X) >= 1.5 || Math.Abs(pt.Y - last.Y) >= 1.5)
         {

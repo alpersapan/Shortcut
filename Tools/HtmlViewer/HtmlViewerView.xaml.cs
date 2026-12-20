@@ -1,13 +1,16 @@
 using System.Diagnostics;
 using System.IO;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;
 using Shortcut.Core;
+using Shortcut.UI;
 
 namespace Shortcut.Tools.HtmlViewer;
 
@@ -60,9 +63,16 @@ public partial class HtmlViewerView : UserControl
         </html>
         """;
 
-    private static readonly SolidColorBrush ReadyDotBrush = new(Color.FromRgb(107, 114, 128));
-    private static readonly SolidColorBrush ValidDotBrush = new(Color.FromRgb(34, 197, 94));
-    private static readonly SolidColorBrush WarningDotBrush = new(Color.FromRgb(245, 158, 11));
+    private static readonly SolidColorBrush ReadyDotBrush = CreateFrozenBrush(107, 114, 128);
+    private static readonly SolidColorBrush ValidDotBrush = CreateFrozenBrush(34, 197, 94);
+    private static readonly SolidColorBrush WarningDotBrush = CreateFrozenBrush(245, 158, 11);
+
+    private static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
 
     private readonly IToolHost _host;
     private readonly DispatcherTimer _updateDebounceTimer;
@@ -72,7 +82,10 @@ public partial class HtmlViewerView : UserControl
     private bool _suppressTextChanged;
     private bool _webViewInitializing;
     private bool _webViewReady;
+    private bool _webViewSuspended;
     private string? _tempPreviewFilePath;
+    private string? _currentFilePath;
+    private int? _firstWarningLine;
 
     public HtmlViewerView(IToolHost host)
     {
@@ -137,7 +150,99 @@ public partial class HtmlViewerView : UserControl
 
     public void OnShown()
     {
+        CheckClipboardForAutoPaste();
+        if (_webViewSuspended && _webViewReady)
+        {
+            _webViewSuspended = false;
+            RenderPreview(HtmlEditorTextBox.Text);
+        }
+
         Dispatcher.BeginInvoke(() => HtmlEditorTextBox.Focus());
+    }
+
+    public async void OnHidden()
+    {
+        if (!_webViewReady || _webViewSuspended || PreviewWebView.CoreWebView2 is null)
+        {
+            return;
+        }
+
+        try
+        {
+            bool suspended = await PreviewWebView.CoreWebView2.TrySuspendAsync();
+            if (suspended)
+            {
+                _webViewSuspended = true;
+            }
+        }
+        catch
+        {
+            // Ignore suspend errors if WebView2 is navigating or shutting down.
+        }
+    }
+
+    private void CheckClipboardForAutoPaste()
+    {
+        if (!string.IsNullOrWhiteSpace(HtmlEditorTextBox.Text))
+        {
+            AutoPasteButton.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        try
+        {
+            bool hasHtml = Clipboard.ContainsText() && DataFormatConverter.LooksLikeHtml(Clipboard.GetText());
+            AutoPasteButton.Visibility = hasHtml ? Visibility.Visible : Visibility.Collapsed;
+        }
+        catch
+        {
+            AutoPasteButton.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void AutoPasteButton_Click(object sender, RoutedEventArgs e)
+    {
+        AutoPasteButton.Visibility = Visibility.Collapsed;
+        try
+        {
+            if (Clipboard.ContainsText())
+            {
+                SetEditorText(Clipboard.GetText());
+                RefreshOutput();
+                ShowFeedback("Panodaki HTML yapıştırıldı ✓");
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowFeedback($"Pano okunamadı: {ex.Message}");
+        }
+    }
+
+    private void ViewportPreset_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || ViewportFrameBorder is null)
+        {
+            return;
+        }
+
+        if (ViewportMobileRadio.IsChecked == true)
+        {
+            ViewportFrameBorder.HorizontalAlignment = HorizontalAlignment.Center;
+            ViewportFrameBorder.Width = 375;
+            ViewportFrameBorder.BorderThickness = new Thickness(1, 0, 1, 0);
+        }
+        else if (ViewportTabletRadio.IsChecked == true)
+        {
+            ViewportFrameBorder.HorizontalAlignment = HorizontalAlignment.Center;
+            ViewportFrameBorder.Width = 768;
+            ViewportFrameBorder.BorderThickness = new Thickness(1, 0, 1, 0);
+        }
+        else
+        {
+            ViewportFrameBorder.HorizontalAlignment = HorizontalAlignment.Stretch;
+            ViewportFrameBorder.Width = double.NaN;
+            ViewportFrameBorder.BorderThickness = new Thickness(0);
+        }
     }
 
     public bool HandleKeyDown(KeyEventArgs e)
@@ -160,7 +265,99 @@ public partial class HtmlViewerView : UserControl
             return true;
         }
 
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.S)
+        {
+            SaveCurrentFile();
+            return true;
+        }
+
         return false;
+    }
+
+    private void SaveFileButton_Click(object sender, RoutedEventArgs e) => SaveCurrentFile();
+
+    private void SaveCurrentFile()
+    {
+        string text = HtmlEditorTextBox.Text;
+        if (string.IsNullOrEmpty(text))
+        {
+            return;
+        }
+
+        var dialog = new SaveFileDialog
+        {
+            Title = "HTML Dosyasını Kaydet",
+            Filter = "HTML Dosyası (*.html;*.htm)|*.html;*.htm|Tüm Dosyalar (*.*)|*.*",
+            FileName = string.IsNullOrEmpty(_currentFilePath) ? "sayfa.html" : Path.GetFileName(_currentFilePath),
+            InitialDirectory = string.IsNullOrEmpty(_currentFilePath) ? string.Empty : Path.GetDirectoryName(_currentFilePath) ?? string.Empty
+        };
+
+        if (dialog.ShowDialog() == true)
+        {
+            try
+            {
+                File.WriteAllText(dialog.FileName, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                _currentFilePath = dialog.FileName;
+                ShowFeedback($"Kaydedildi: {Path.GetFileName(dialog.FileName)} ✓");
+            }
+            catch (Exception ex)
+            {
+                ShowFeedback($"Kaydetme hatası: {ex.Message}");
+            }
+        }
+    }
+
+    private void WordWrapToggle_Click(object sender, RoutedEventArgs e)
+    {
+        bool wrap = WordWrapToggle.IsChecked == true;
+        HtmlEditorTextBox.TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        HtmlEditorTextBox.HorizontalScrollBarVisibility = wrap ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
+        Dispatcher.BeginInvoke(() => EditorLineGutter.Refresh(), DispatcherPriority.Render);
+    }
+
+    private void WarningBanner_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_firstWarningLine.HasValue)
+        {
+            return;
+        }
+
+        if (EditorPane.Visibility != Visibility.Visible)
+        {
+            SplitViewRadio.IsChecked = true;
+        }
+
+        Dispatcher.BeginInvoke(() => CodeEditorNavigation.JumpToLineColumn(HtmlEditorTextBox, _firstWarningLine.Value));
+    }
+
+    private async void CapturePreviewImageButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_webViewReady || PreviewWebView.CoreWebView2 is null)
+        {
+            ShowFeedback("Önizleme henüz hazır değil.");
+            return;
+        }
+
+        try
+        {
+            using var ms = new MemoryStream();
+            await PreviewWebView.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, ms);
+            ms.Position = 0;
+
+            var bmp = new BitmapImage();
+            bmp.BeginInit();
+            bmp.CacheOption = BitmapCacheOption.OnLoad;
+            bmp.StreamSource = ms;
+            bmp.EndInit();
+            bmp.Freeze();
+
+            Clipboard.SetImage(bmp);
+            ShowFeedback("Önizleme görseli panoya kopyalandı ✓");
+        }
+        catch (Exception ex)
+        {
+            ShowFeedback($"Görsel kopyalanamadı: {ex.Message}");
+        }
     }
 
     private async void UserControl_Loaded(object sender, RoutedEventArgs e)
@@ -242,6 +439,8 @@ public partial class HtmlViewerView : UserControl
         if (result.IsEmpty)
         {
             _currentRoots = [];
+            _firstWarningLine = null;
+            EditorLineGutter.ErrorLine = null;
             HtmlTreeView.ItemsSource = null;
             TreeEmptyHint.Visibility = Visibility.Visible;
             WarningBanner.Visibility = Visibility.Collapsed;
@@ -258,9 +457,12 @@ public partial class HtmlViewerView : UserControl
 
         if (result.Warnings.Count > 0)
         {
+            _firstWarningLine = result.FirstWarningLine;
+            EditorLineGutter.ErrorLine = _firstWarningLine;
+            string linePrefix = _firstWarningLine.HasValue ? $"Satır {_firstWarningLine.Value} — " : string.Empty;
             string summary = result.Warnings.Count == 1
-                ? result.Warnings[0]
-                : $"{result.Warnings[0]} (+{result.Warnings.Count - 1} uyarı daha)";
+                ? $"{linePrefix}{result.Warnings[0]}"
+                : $"{linePrefix}{result.Warnings[0]} (+{result.Warnings.Count - 1} uyarı daha)";
 
             WarningBannerText.Text = summary;
             WarningBanner.Visibility = Visibility.Visible;
@@ -269,6 +471,8 @@ public partial class HtmlViewerView : UserControl
         }
         else
         {
+            _firstWarningLine = null;
+            EditorLineGutter.ErrorLine = null;
             WarningBanner.Visibility = Visibility.Collapsed;
             StatusDot.Fill = ValidDotBrush;
             StatusSummaryText.Text = $"Geçerli HTML  •  {result.ElementCount} etiket  •  {result.AttributeCount} öznitelik";
@@ -402,6 +606,7 @@ public partial class HtmlViewerView : UserControl
         try
         {
             string content = File.ReadAllText(filePath);
+            _currentFilePath = filePath;
             SetEditorText(content);
             RefreshOutput();
             ShowFeedback($"Yüklendi: {Path.GetFileName(filePath)}");
@@ -438,9 +643,15 @@ public partial class HtmlViewerView : UserControl
 
     private void HtmlEditorTextBox_TextChanged(object sender, TextChangedEventArgs e)
     {
-        EditorPlaceholder.Visibility = string.IsNullOrEmpty(HtmlEditorTextBox.Text)
+        bool isEmpty = string.IsNullOrEmpty(HtmlEditorTextBox.Text);
+        EditorPlaceholder.Visibility = isEmpty
             ? Visibility.Visible
             : Visibility.Collapsed;
+
+        if (!isEmpty)
+        {
+            AutoPasteButton.Visibility = Visibility.Collapsed;
+        }
 
         if (_suppressTextChanged)
         {

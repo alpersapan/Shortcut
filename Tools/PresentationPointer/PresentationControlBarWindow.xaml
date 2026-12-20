@@ -218,7 +218,18 @@
                 <Button Style="{StaticResource MiniBarBtnStyle}"
                         Content="Temizle"
                         ToolTip="Ekrandaki çizimleri temizle (C)"
+                        Margin="0,0,6,0"
                         Click="ClearLaser_Click" />
+                <Border Background="#232836"
+                        BorderBrush="#353C50"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="7,4"
+                        VerticalAlignment="Center">
+                    <TextBlock Text="Shift: Çizgi • Ctrl: Kutu"
+                               Foreground="#CBD5E1"
+                               FontSize="10" />
+                </Border>
             </StackPanel>
 
             <!-- Accent Colors -->

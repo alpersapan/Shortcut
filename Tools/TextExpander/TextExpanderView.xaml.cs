@@ -12,8 +12,15 @@ namespace Shortcut.Tools.TextExpander;
 
 public sealed class SnippetListItem
 {
-    private static readonly SolidColorBrush ActiveDot = new(Color.FromRgb(34, 211, 238));
-    private static readonly SolidColorBrush InactiveDot = new(Color.FromRgb(107, 114, 128));
+    private static readonly SolidColorBrush ActiveDot = CreateFrozenBrush(34, 211, 238);
+    private static readonly SolidColorBrush InactiveDot = CreateFrozenBrush(107, 114, 128);
+
+    private static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
 
     public required TextSnippet Snippet { get; init; }
     public string TriggerDisplay => string.IsNullOrWhiteSpace(Snippet.Trigger) ? "(kısa kod yok)" : Snippet.Trigger;
@@ -227,6 +234,7 @@ public partial class TextExpanderView : UserControl
         _settings.TextExpander.IsEnabled = MasterEnabledCheckBox.IsChecked == true;
         _settingsService.Save(_settings);
         _engine.ClearBuffer();
+        _engine.SyncHookState();
         SyncMasterToggleUi();
         ShowFeedback(_settings.TextExpander.IsEnabled ? "Kısa kod genişletici aktif ✓" : "Kısa kod genişletici duraklatıldı");
     }
@@ -243,6 +251,7 @@ public partial class TextExpanderView : UserControl
 
         _settings.TextExpander.Snippets.Insert(0, snippet);
         _settingsService.Save(_settings);
+        _engine.SyncHookState();
 
         SearchTextBox.Text = string.Empty;
         _selectedSnippet = snippet;
@@ -262,6 +271,7 @@ public partial class TextExpanderView : UserControl
         string removedTrigger = _selectedSnippet.Trigger;
         _settings.TextExpander.Snippets.Remove(_selectedSnippet);
         _settingsService.Save(_settings);
+        _engine.SyncHookState();
         _selectedSnippet = null;
         RefreshList(preserveSelection: false);
         ShowFeedback($"Silindi: {removedTrigger}");
@@ -311,6 +321,7 @@ public partial class TextExpanderView : UserControl
 
         _selectedSnippet.IsEnabled = SnippetEnabledCheckBox.IsChecked == true;
         _settingsService.Save(_settings);
+        _engine.SyncHookState();
         RefreshList(preserveSelection: true);
     }
 
@@ -401,6 +412,7 @@ public partial class TextExpanderView : UserControl
                 }
 
                 _settingsService.Save(_settings);
+                _engine.SyncHookState();
                 RefreshList(preserveSelection: false);
                 ShowFeedback($"{added} kısa kod içe aktarıldı ✓");
             }

@@ -15,8 +15,10 @@ Arka planda sistem tepsisinde (System Tray) sessizce çalışır; global kısayo
 ### Mevcut Araçlar
 
 #### 1. Shortcut Hub (`Ctrl + Alt + Space` veya Tepsi İkonu Sol Tık)
-* Tüm araçları ve kısayollarını tek yerde listeleyen kompakt başlatıcı.
-* Açıldığı anda arama kutusuna odaklanır (`şifre`, `xml`, `html`, `format` vb. yazıp `Enter` ile açabilirsiniz).
+* Tüm araçları 4 katlanabilir kategoride (**Metinsel**, **Görsel**, **Ekran**, **Görüntüleyici**) ve kısayollarıyla birlikte listeleyen kompakt başlatıcı.
+* **★ Sabitlenenler:** Sık kullandığınız araçları kart üzerindeki yıldız (`☆/★`) ikonuyla veya sağ tık menüsüyle en üstteki **Sabitlenenler** grubuna sabitleyebilirsiniz.
+* **Fold / Unfold ve Tercih Saklama:** Kategori başlıklarına tıklayarak tek tek veya arama kutusunun yanındaki **`⊟` / `⊞`** butonuyla tümünü tek tıkla katlayıp açabilirsiniz; katlama ve sabitleme tercihleriniz `%AppData%\Shortcut\settings.json` dosyasında saklanır.
+* **Akıllı Arama:** Açıldığı anda arama kutusuna odaklanır (`şifre`, `xml`, `görsel`, `format` vb. araç veya kategori adı yazıp `Enter` ile açabilirsiniz). Arama sırasında katlı kategoriler geçici olarak açılır, aramayı temizlediğinizde kayıtlı düzeninize geri döner.
 * Sağ üstteki **⚙ Ayarlar** ikonu üzerinden **Windows ile Başlat** ve **Başlangıç Bildirimi** seçeneklerini yönetebilirsiniz.
 
 #### 2. Şifre Üretici (`Ctrl + Alt + P`)
@@ -25,55 +27,67 @@ Arka planda sistem tepsisinde (System Tray) sessizce çalışır; global kısayo
 * Entropi tabanlı güç göstergesi sunar.
 * Panonuzu gereksiz yere bozmaz; yalnızca **`Enter`** veya **Kopyala** butonuna bastığınızda şifreyi kopyalar ve pencereyi kapatır (`R`: yeni şifre, `Esc`: kapat).
 
-#### 3. XML Viewer (`Ctrl + Alt + F + X`)
-* **Formatla** (`Ctrl + Shift + F`) ve **Sıkıştır (Minify)** desteği.
-* Sürüklenebilir **Bölünmüş / Metin / Ağaç** görünüm modları.
-* Sözdizimi renklendirmeli etkileşimli XML ağacı, ağaç içi anlık arama (`Ctrl + F`) ve satır/sütun numaralı doğrulama hataları.
-* Herhangi bir düğüme sağ tıklayarak **Değeri Kopyala**, **XPath Kopyala** veya **Alt XML'i Kopyala**.
-* `.xml`, `.config`, `.xaml`, `.csproj`, `.svg` dosyalarını pencereye sürükleyip bırakma desteği.
+#### 3. XML Görüntüleyici (`Ctrl + Alt + F + X`)
+* **Formatla** (`Ctrl + Shift + F`), **Sıkıştır (Minify)**, **Element & Öznitelik Sırala (`A→Z`)**, **Kaçışlı XML Çöz (`Unescape`)**, **Kaydet (`Ctrl + S`)**, **Satır Numaraları**, **Satır Kaydırma (`Word Wrap`)** ve hataya tıklayıp doğrudan hatalı satıra zıplama desteği.
+* Sürüklenebilir **Bölünmüş / Metin / Ağaç** görünüm modları, sözdizimi renklendirmeli etkileşimli XML ağacı ve satır/sütun numaralı doğrulama hataları.
+* **Canlı Metin & XPath Sorgulama (`Ctrl + F`):** Normal metin aramasının yanı sıra `/` ile başlayan XPath ifadeleri (`//Item[@code='B2']`, `count(//Item)` vb.) doğrudan ağaç üzerinde test edilebilir.
+* **Dönüştürücüler:** Tek tıkla **`→ JSON`**, **`→ C#`** (`[XmlRoot]` / `[XmlAttribute]` / `[XmlElement]` öznitelikli C# `class` sınıfları) ve **`→ CSV`** kopyalama.
+* Herhangi bir düğüme sağ tıklayarak **Değeri Kopyala**, **XPath Kopyala** veya **Alt XML'i Kopyala**; `.xml`, `.config`, `.xaml`, `.csproj`, `.svg` sürükle-bırak desteği.
 
-#### 4. HTML Viewer (`Ctrl + Alt + F + H`)
-* **Sol Panel (HTML Kodu):** HTML yapıştırın veya dosya sürükleyip bırakın. Satır içi (`<a>`, `<strong>`, `<span>`) etiketleri koruyan, `<style>` (CSS) ve `<script>` (JS) bloklarını da düzenli biçimlendiren **Formatla** (`Ctrl + Shift + F`) ve boşluk korumalı **Sıkıştır** araçları.
-* **Sağ Panel (Canlı Tarayıcı Önizleme):** Microsoft Edge **WebView2 (Chromium)** motoru ile HTML/CSS/SVG çıktısını tarayıcıda göründüğü gibi canlı olarak gösterir. Sağ tık → **İncele (DevTools)** ve tek tıkla **Tarayıcıda Aç** desteklidir.
+#### 4. HTML Görüntüleyici (`Ctrl + Alt + F + H`)
+* **Sol Panel (HTML Kodu):** Satır numaraları, **Satır Kaydırma (`Word Wrap`)**, **Kaydet (`Ctrl + S`)**, uyarıya tıklayıp ilgili satıra gitme ve sürükle-bırak desteği. Satır içi (`<a>`, `<strong>`, `<span>`) etiketleri koruyan, `<style>` (CSS) ve `<script>` (JS) bloklarını da düzenli biçimlendiren **Formatla** (`Ctrl + Shift + F`) ve boşluk korumalı **Sıkıştır** araçları.
+* **Sağ Panel (Canlı Tarayıcı Önizleme):** Microsoft Edge **WebView2 (Chromium)** motoru ile HTML/CSS/SVG çıktısını tarayıcıda göründüğü gibi canlı gösterir; responsive genişlik ön ayarları (**`%100` / `768` / `375`**), **`📷` Önizleme Görselini PNG Olarak Kopyala**, sağ tık → **İncele (DevTools)** ve tek tıkla **Tarayıcıda Aç** desteklidir.
 * İstenirse sağ paneldeki **DOM** sekmesine geçilerek etiket ağacı, arama (`Ctrl + F`) ve **CSS Seçici** kopyalama kullanılabilir.
 
-#### 5. JSON Viewer (`Ctrl + Alt + F + J`)
-* Türkçe karakterleri kaçış dizisine (`\u...`) çevirmeden okunaklı **Formatla** (`Ctrl + Shift + F`) ve **Sıkıştır (Minify)** desteği.
-* Sürüklenebilir **Bölünmüş / Metin / Ağaç** görünüm modları, tür bazlı renklendirilmiş ağaç (`string`, `number`, `boolean`, `null`, nesne/dizi) ve satır/sütun numaralı doğrulama hataları.
-* Ağaç içi anlık arama (`Ctrl + F`), sağ tıkla **Değeri Kopyala**, **JSONPath Kopyala** (`$.items[1].price`) veya **Alt JSON'u Kopyala**, `.json` sürükle-bırak.
+#### 5. JSON Görüntüleyici (`Ctrl + Alt + F + J`)
+* Türkçe karakterleri kaçış dizisine (`\u...`) çevirmeden okunaklı **Formatla** (`Ctrl + Shift + F`), **Sıkıştır (Minify)**, **Anahtarları Sırala (`A→Z`)**, **Kaçışlı JSON Çöz (`Unescape`)**, **Kaydet (`Ctrl + S`)**, **Satır Numaraları**, **Satır Kaydırma (`Word Wrap`)** ve hataya tıklayıp hatalı satıra gitme desteği.
+* **Dönüştürücüler:** Tek tıkla **`→ XML`**, **`→ C#`** (`[JsonPropertyName]` öznitelikli C# `class` sınıfları) ve nesne dizilerinden **`→ CSV`** kopyalama.
+* Sürüklenebilir **Bölünmüş / Metin / Ağaç** görünüm modları, tür bazlı renklendirilmiş ağaç (`string`, `number`, `boolean`, `null`, nesne/dizi), ağaç içi anlık arama (`Ctrl + F`), sağ tıkla **Değeri Kopyala**, **JSONPath Kopyala** (`$.items[1].price`) veya **Alt JSON'u Kopyala**, `.json` sürükle-bırak.
 
-#### 6. Color Picker (`Ctrl + Alt + C`)
+#### 6. Metin Karşılaştırma (`Ctrl + Alt + F + D`)
+* İki metin, kod, JSON veya XML içeriğini **Yan Yana** veya **Birleşik (Unified)** görünümde renkli ve satır içi değişiklik vurgusuyla karşılaştırır.
+* Satır numaralı sol/sağ editörler, sürükle-bırak dosya açma, **Satır Kaydırma (`Word Wrap`)**, **`⇄ Değiştir`**, **Boşluk Yoksay**, **Harf Yoksay** ve **Sadece Farklar** filtreleri.
+* **Otomatik JSON/XML Biçimlendirme:** Her iki taraftaki JSON (anahtarları sıralayarak) veya XML metinlerini tek tıkla biçimlendirip temiz fark çıkarır.
+* **`F8` / `Shift + F8`** ile fark blokları arasında gezinme, birleşik diff çıktısını **Panoya Kopyala** ve **Kaydet (`Ctrl + S`)**.
+
+#### 7. Renk Seçici (`Ctrl + Alt + C`)
 * **Ekrandan Renk Seç (`P`):** Tüm ekranları kapsayan **11×11 piksel büyüteçli** pipet arayüzüyle herhangi bir pikselin rengini anında seçin (`Sol Tık`: seç, `Sağ Tık / Esc`: iptal).
 * `#HEX` veya `rgb(...)` yazarak/yapıştırarak renk inceleme, RGB sürgüleriyle ince ayar ve WCAG kontrast oranı bilgisi.
 * Tek tıkla **HEX**, **RGB**, **HSL** ve **C# (`Color.FromRgb`)** formatlarını kopyalama (`Enter`: HEX kopyala) ve kalıcı **Son Seçilen Renkler** paleti.
 
-#### 7. Ekran Cetveli (`Ctrl + Alt + R`)
+#### 8. Ekran Cetveli (`Ctrl + Alt + R`)
 * **Kutu / Sürükle Modu (`1`):** Ekranda sürükleyerek piksel genişlik, yükseklik, en-boy oranı ve çapraz mesafe ölçümü (`Shift` ile tam yatay/dikey düz çizgi).
 * **Akıllı Kenar Modu (`2` veya `Tab`):** İmleci iki eleman arasındaki boşluğa getirdiğinizde renk sınırlarını otomatik algılayıp yatay/dikey piksel mesafesini anında gösterir (`Sol Tık` ile sabitle).
 * **`C`** ile `320x48`, **`Shift + C`** ile CSS (`width: 320px; height: 48px;`) olarak kopyalama, **`Enter`** ile kopyalayıp kapatma.
 
-#### 8. Ekran Alıntısı Stüdyosu (`Ctrl + Alt + S`)
-* **Hızlı Yakalama:** **Bölge Seç (`N`)**, **Tam Ekran**, **3 sn Gecikmeli** (açılır menü ve tooltip yakalamak için) veya `Ctrl + V` / sürükle-bırak ile mevcut görseli açma.
-* **Çizim & Sansür (`Ctrl + Z` geri alma destekli):** Hassas bilgileri tek sürüklemeyle gizleyen **Piksel Sansür**, **Ok**, **Kutu**, **Fosforlu Vurgu**, otomatik artan **Numaralı Adım Rozetleri (`① ② ③`)** ve **Metin Etiketi**.
+#### 9. Ekran Alıntısı (`Ctrl + Alt + S`)
+* **Hızlı Yakalama:** **`Ctrl + Alt + S`** kısayoluna basıldığında doğrudan **Bölge Seç** ekranı açılır ve seçtiğin alan stüdyoda anında düzenlemeye hazır gelir. Ayrıca stüdyo içinden **Bölge Seç (`N`)**, **Tam Ekran**, **3 sn Gecikmeli** veya `Ctrl + V` / sürükle-bırak ile mevcut görseli açabilirsin.
+* **Çizim, Taşıma & Sansür (`Ctrl + Z` / `Ctrl + Y` geri/ileri alma destekli):** Hassas bilgileri tek sürüklemeyle gizleyen **Piksel Sansür**, **Ok**, **Kutu**, **Fosforlu Vurgu**, otomatik artan **Numaralı Adım Rozetleri (`① ② ③`)**, **Metin Etiketi**, **✂ Kırp** ve eklenen tüm şekil/metinleri sonradan sürükleyip yeniden konumlandıran **`✥ Taşı` (`V`)** modu *(metne çift tıkla düzenle, ok tuşlarıyla ince kaydır, `Delete` ile sil)*.
 * **📌 Ekrana Sabitle (Pin to Screen):** Alıntıyı her zaman üstte duran çerçevesiz, tekerlekle yakınlaştırılabilir ve saydamlığı ayarlanabilir bir referans kartı olarak ekrana sabitleyin.
 * **✨ Sunum Çerçevesi (Beautify):** 5 tema seçeneğiyle tek tıkla yuvarlatılmış köşeler, yumuşak gölge ve degrade arka plan ekleyin.
 * **Dışa Aktarım:** **PNG / JPG (kalite ayarlı) / çoklu boyutlu ICO / BMP**, ölçek küçültme (`%75 / %50 / %25`), **Görseli Kopyala (`Ctrl + C`)**, **Kaydet (`Ctrl + S`)** ve **Base64 Data URI Kopyala**.
 
-#### 9. Sunum & Odak Yardımcısı (`Ctrl + Alt + L`)
+#### 10. İşaretçi (`Ctrl + Alt + L`)
 * **📡 İşaret / Ping (`Ctrl`):** Ekranı karartmadan farenin yerini anında belli eder — tek başına **`Ctrl`** tuşuna dokunduğunuzda 3 katmanlı parlak radar/sonar dalgası yayılır, **`Ctrl`** tuşuna basılı tuttuğunuzda imlecin etrafında nabız gibi atan hedef halkası takip eder (`Ctrl+C`, `Ctrl+V` gibi kısayollarda yanlış tetiklenmez; tamamen tıklama geçirgendir).
 * **🎯 Dikkat Halkası & Tıklama Dalgası:** İmleci takip eden parlak vurgu halkası + her sol/sağ tıklamada yayılıp sönen renkli tıklama dalgası (ekran paylaşımı ve uzaktan destek için ideal).
 * **✏️ Lazer Kalem:** Canlı ekranın üstüne parlayan lazer iziyle çizim yapın (**Sönen İz** modunda 2 saniyede kendi silinir, **Sabit Kalem** modunda siz temizleyene kadar kalır; `Esc` veya sağ tıkla çizimden çıkılır).
 * Üstte sürüklenebilir kompakt kontrol çubuğu; **`Ctrl + Alt + L`** ile istediğiniz an açıp kapatabilirsiniz.
 
-#### 10. Canlı Mercek (`Ctrl + Alt + M`)
+#### 11. Canlı Mercek (`Ctrl + Alt + M`)
 * Fareyi 60 FPS hızında takip eden, **tıklama geçirgen** ve kendini yakalamayan (`WDA_EXCLUDEFROMCAPTURE`) yüzen canlı ekran büyüteci.
 * **`1.5x – 10x`** yakınlaştırma (`2x / 4x / 8x` hızlı butonlar + `− / +`), **Yuvarlak / Kare** şekil, **Küçük / Orta / Büyük** mercek boyutu.
 * **Piksel Modu** (keskin piksel görünümü + merkez hedef artısı) ve **❄ Dondur** (`Ctrl` dokunuşu veya Orta Tık ile fareyi oynatmadan yerinde sabitleme) desteği.
 
-#### 11. Akıllı Kısa Kod Genişletici — Text Expander (`Ctrl + Alt + E`)
+#### 12. Kısa Kod Genişletici (`Ctrl + Alt + E`)
 * Hangi uygulamada olursanız olun (WhatsApp, mail, tarayıcı, Word, IDE) kendi tanımladığınız kısa kodları (`;mail`, `;iban`, `;slm`, `;tarih`, `;pw`...) otomatik uzun metne dönüştürür; **Türkçe Q / F klavye** tam uyumludur.
 * **Dinamik Değişkenler:** **`{tarih}`**, **`{saat}`**, **`{pano}`** (panodaki metni şablona yerleştirir), **`{imlec}`** (yapıştırdıktan sonra imleci tam belirttiğiniz noktaya geri çeker) ve **`{sifre}`** (kriptografik şifre üretir).
 * **Boşluk / Tab sonrası** veya **Anında** tetikleme seçimi, tek tık **Duraklat**, canlı **Hızlı Deneme Kutusu**, JSON içe/dışa aktarma; mevcut panonuzu korur ve Windows `Win + V` geçmişini kirletmez (yazılanlar diske loglanmaz).
+
+#### 13. Metin Aracı (`Ctrl + Alt + T`)
+* **Türkçe (`tr-TR`) Uyumlu Harf & Yazım Dönüşümleri:** `BÜYÜK HARF` (`istanbul` → `İSTANBUL`), `küçük harf` (`IĞDIR` → `ığdır`), `Baş Harfler`, `Cümle düzeni`, `camelCase`, `PascalCase`, `snake_case`, `kebab-case`.
+* **Satır & Temizlik İşlemleri:** Tekrar eden satırları sil (**Tekilleştir**), **Boş Satır Sil**, **Kenar Kırp (Trim)**, **Fazla Boşluk Sil**, **A→Z / Z→A Sırala**, **Ters Çevir**, **Satır No Ekle** ve **Bul & Değiştir** (büyük/küçük harf ve Regex destekli).
+* **Liste ↔ SQL & Format Dönüştürücü:** Alt alta yapıştırılan listeleri tek tıkla **`SQL IN ('a','b')`** (tırnak kaçışlı), **`SQL IN (1,2)`**, virgül/noktalı virgül/dikey çizgi birleştirme, **`JSON Dizisi`** ve tersi yönde **`Satırlara Böl`** işlemlerine dönüştürür.
+* Satır numaralı editör, **Satır Kaydırma (`Word Wrap`)**, seçili alana uygulama, **`Ctrl + Z` / `Ctrl + Y`** geri/ileri alma geçmişi, canlı karakter/kelime/satır sayacı ve **`Ctrl + Enter`** ile kopyalayıp kapatma.
 
 ---
 
@@ -84,16 +98,18 @@ Arka planda sistem tepsisinde (System Tray) sessizce çalışır; global kısayo
 | **`Ctrl + Alt + Space`** | Shortcut Hub'ı aç / kapat |
 | **`Ctrl + Alt + P`** | Şifre Üretici penceresini aç |
 | **`Ctrl + Alt + E`** | Kısa Kod Genişletici yönetim ekranını aç |
-| **`Ctrl + Alt + C`** | Color Picker penceresini aç |
+| **`Ctrl + Alt + T`** | Metin Aracı penceresini aç |
+| **`Ctrl + Alt + C`** | Renk Seçici penceresini aç |
 | **`Ctrl + Alt + R`** | Ekran Cetveli katmanını başlat |
-| **`Ctrl + Alt + S`** | Ekran Alıntısı Stüdyosunu aç |
-| **`Ctrl + Alt + L`** | Sunum & Odak Yardımcısını aç / kapat |
+| **`Ctrl + Alt + S`** | Ekran Alıntısı penceresini aç |
+| **`Ctrl + Alt + L`** | İşaretçi aracını aç / kapat |
 | **`Ctrl + Alt + M`** | Canlı Mercek büyütecini aç / kapat |
-| **`Ctrl + Alt + F`** → **`X`** | XML Viewer penceresini aç |
-| **`Ctrl + Alt + F`** → **`H`** | HTML Viewer penceresini aç |
-| **`Ctrl + Alt + F`** → **`J`** | JSON Viewer penceresini aç |
+| **`Ctrl + Alt + F`** → **`X`** | XML Görüntüleyici penceresini aç |
+| **`Ctrl + Alt + F`** → **`H`** | HTML Görüntüleyici penceresini aç |
+| **`Ctrl + Alt + F`** → **`J`** | JSON Görüntüleyici penceresini aç |
+| **`Ctrl + Alt + F`** → **`D`** | Metin Karşılaştırma penceresini aç |
 
-> **İki Aşamalı (Chord) Kısayollar:** `Ctrl + Alt + F` bastığınızda sağ alt köşede mevcut formatlama kısayollarını gösteren küçük bir bilgi çubuğu belirir. `Ctrl + Alt` tuşlarını basılı tutarak ya da bıraktıktan hemen sonra `X`, `H` veya `J` tuşuna basabilirsiniz (`Esc` veya 2.5 saniye sonunda otomatik iptal olur).
+> **İki Aşamalı (Chord) Kısayollar:** `Ctrl + Alt + F` bastığınızda sağ alt köşede mevcut formatlama kısayollarını gösteren küçük bir bilgi çubuğu belirir. `Ctrl + Alt` tuşlarını basılı tutarak ya da bıraktıktan hemen sonra `X`, `H`, `J` veya `D` tuşuna basabilirsiniz (`Esc` veya 2.5 saniye sonunda otomatik iptal olur).
 
 ---
 
@@ -111,7 +127,7 @@ Yazılım veya ek bir program (.NET vb.) kurmanıza **gerek yoktur**. Tek bir do
 
 #### Ayarlar ve Gizlilik
 * Kullanıcı tercihleri `%AppData%\Shortcut\settings.json` dosyasında saklanır.
-* HTML Viewer önizleme önbelleği `%LocalAppData%\Shortcut\WebView2` klasöründe tutulur.
+* HTML Görüntüleyici önizleme önbelleği `%LocalAppData%\Shortcut\WebView2` klasöründe tutulur.
 * Üretilen şifreler hiçbir zaman diske kaydedilmez; XML ve HTML verileri tamamen bilgisayarınızda (çevrimdışı) işlenir.
 
 ---
@@ -156,16 +172,19 @@ shortcut/
 ├── Tools/
 │   ├── PasswordGenerator/           # Kriptografik şifre üretici aracı ve görünümü
 │   ├── TextExpander/                # Türkçe klavye uyumlu akıllı kısa kod genişletici motoru ve stüdyosu
+│   ├── TextTools/                   # Türkçe harf dönüşümü, satır temizliği, Liste ↔ SQL ve bul/değiştir aracı
 │   ├── ColorPicker/                 # Piksel büyüteçli ekran renk seçici ve format dönüştürücü
 │   ├── ScreenRuler/                 # Kutu ve akıllı kenar algılamalı piksel ekran cetveli
 │   ├── ScreenCapture/               # Ekran alıntısı stüdyosu, sansür, çizim, pin ve dışa aktarım
 │   ├── PresentationPointer/         # Ctrl konum ping'i, tıklama dalgası ve sönen lazer kalem overlay'i
 │   ├── LiveMagnifier/               # 60 FPS tıklama geçirgen canlı yuvarlak/kare ekran merceği
-│   ├── XmlViewer/                   # XXE korumalı XML ayrıştırıcı, ağaç ve XPath aracı
+│   ├── XmlViewer/                   # XXE korumalı XML ayrıştırıcı, ağaç, XPath sorgulama ve dönüştürücü
 │   ├── HtmlViewer/                  # HTML5 DOM ayrıştırıcı, CSS/JS/HTML beautifier ve WebView2 önizleme
-│   └── JsonViewer/                  # System.Text.Json ayrıştırıcı, renkli ağaç ve JSONPath aracı
+│   ├── JsonViewer/                  # System.Text.Json ayrıştırıcı, renkli ağaç, Unescape, CSV ve C# sınıfı
+│   └── TextDiff/                    # Yan yana & birleşik renkli metin, JSON ve XML fark karşılaştırıcı
 ├── UI/
-│   ├── HubWindow.xaml(.cs)          # Sağ altta açılan aranabilir Shortcut Hub & hızlı ayarlar
+│   ├── HubWindow.xaml(.cs)          # Sağ altta açılan kategorili Shortcut Hub & hızlı ayarlar
+│   ├── LineNumberGutter.cs          # Word Wrap uyumlu hafif satır numarası şeridi ve satıra gitme yardımcısı
 │   ├── ToolWindowHost.xaml(.cs)     # Ekran ortasında açılan boyutlandırılabilir özel koyu pencere
 │   ├── PopupHostWindow.xaml(.cs)    # Sağ alt köşe mini pano taşıyıcısı (TrayPopup araçları için)
 │   ├── ChordHintWindow.xaml(.cs)    # Odağı çalmayan iki aşamalı kısayol ipucu çubuğu
@@ -204,10 +223,11 @@ public sealed class JsonViewerTool : ITool
     private JsonViewerView? _view;
 
     public string Id => "json-viewer";
-    public string DisplayName => "JSON Viewer";
+    public string DisplayName => "JSON Görüntüleyici";
     public string Subtitle => "Biçimlendirme, doğrulama ve ağaç görünümü";
     public string IconText => "{}";
     public string AccentHex => "#34D399";
+    public ToolCategory Category => ToolCategory.Goruntuleyici;
     public string SearchKeywords => "json format pretty minify api";
 
     // Ctrl + Alt + F öneki otomatik olarak XML ve HTML ile aynı chord grubuna eklenir

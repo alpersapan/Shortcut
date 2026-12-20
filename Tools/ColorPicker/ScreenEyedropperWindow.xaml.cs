@@ -17,7 +17,9 @@ public partial class ScreenEyedropperWindow : Window
     private const int SampleDiameter = (SampleRadius * 2) + 1; // 11x11 pixels
 
     private readonly Drawing.Rectangle _virtualScreen;
-    private readonly Drawing.Bitmap _screenSnapshot;
+    private readonly byte[] _screenBgraPixels;
+    private readonly int _screenWidth;
+    private readonly int _screenHeight;
     private readonly WriteableBitmap _loupeBitmap;
     private readonly byte[] _loupeBuffer = new byte[SampleDiameter * SampleDiameter * 4];
     private readonly SolidColorBrush _swatchBrush = new(Colors.Transparent);
@@ -30,7 +32,10 @@ public partial class ScreenEyedropperWindow : Window
         InitializeComponent();
 
         _virtualScreen = WinForms.SystemInformation.VirtualScreen;
-        _screenSnapshot = CaptureVirtualScreen(_virtualScreen);
+        _screenWidth = Math.Max(1, _virtualScreen.Width);
+        _screenHeight = Math.Max(1, _virtualScreen.Height);
+        // Copy pixels once via LockBits so MouseMove reads pure RAM with zero GDI+ GetPixel P/Invokes!
+        _screenBgraPixels = CaptureVirtualScreenPixels(_virtualScreen);
         _loupeBitmap = new WriteableBitmap(
             SampleDiameter,
             SampleDiameter,
@@ -103,7 +108,7 @@ public partial class ScreenEyedropperWindow : Window
 
     private void Window_Closed(object? sender, EventArgs e)
     {
-        _screenSnapshot.Dispose();
+        // Pixel buffer is managed RAM; GDI+ bitmap was already disposed right after capture.
     }
 
     private void UpdateAtCursor()
@@ -116,27 +121,31 @@ public partial class ScreenEyedropperWindow : Window
         int centerX = pt.X - _virtualScreen.X;
         int centerY = pt.Y - _virtualScreen.Y;
 
-        int maxX = _screenSnapshot.Width - 1;
-        int maxY = _screenSnapshot.Height - 1;
+        int maxX = _screenWidth - 1;
+        int maxY = _screenHeight - 1;
 
         int clampedCenterX = Math.Clamp(centerX, 0, maxX);
         int clampedCenterY = Math.Clamp(centerY, 0, maxY);
 
-        Drawing.Color centerPixel = _screenSnapshot.GetPixel(clampedCenterX, clampedCenterY);
-        _hoveredColor = new RgbColor(centerPixel.R, centerPixel.G, centerPixel.B);
+        int centerIdx = ((clampedCenterY * _screenWidth) + clampedCenterX) * 4;
+        _hoveredColor = new RgbColor(
+            _screenBgraPixels[centerIdx + 2],
+            _screenBgraPixels[centerIdx + 1],
+            _screenBgraPixels[centerIdx]);
 
-        // Fill 11x11 BGRA buffer for crisp nearest-neighbor magnifier.
+        // Fill 11x11 BGRA buffer directly from RAM for zero-P/Invoke nearest-neighbor magnifier.
         int offset = 0;
         for (int dy = -SampleRadius; dy <= SampleRadius; dy++)
         {
             int sy = Math.Clamp(centerY + dy, 0, maxY);
+            int rowBase = sy * _screenWidth;
             for (int dx = -SampleRadius; dx <= SampleRadius; dx++)
             {
                 int sx = Math.Clamp(centerX + dx, 0, maxX);
-                Drawing.Color px = _screenSnapshot.GetPixel(sx, sy);
-                _loupeBuffer[offset++] = px.B;
-                _loupeBuffer[offset++] = px.G;
-                _loupeBuffer[offset++] = px.R;
+                int srcIdx = (rowBase + sx) * 4;
+                _loupeBuffer[offset++] = _screenBgraPixels[srcIdx];
+                _loupeBuffer[offset++] = _screenBgraPixels[srcIdx + 1];
+                _loupeBuffer[offset++] = _screenBgraPixels[srcIdx + 2];
                 _loupeBuffer[offset++] = 255;
             }
         }
@@ -182,23 +191,37 @@ public partial class ScreenEyedropperWindow : Window
         Canvas.SetTop(LoupeCard, Math.Clamp(top, monTopLeft.Y + 4, Math.Max(monTopLeft.Y + 4, monBottomRight.Y - cardHeight - 4)));
     }
 
-    private static Drawing.Bitmap CaptureVirtualScreen(Drawing.Rectangle bounds)
+    private static byte[] CaptureVirtualScreenPixels(Drawing.Rectangle bounds)
     {
-        var bmp = new Drawing.Bitmap(
-            Math.Max(1, bounds.Width),
-            Math.Max(1, bounds.Height),
+        int width = Math.Max(1, bounds.Width);
+        int height = Math.Max(1, bounds.Height);
+
+        using var bmp = new Drawing.Bitmap(width, height, DrawingImaging.PixelFormat.Format32bppArgb);
+        using (Drawing.Graphics g = Drawing.Graphics.FromImage(bmp))
+        {
+            g.CopyFromScreen(bounds.X, bounds.Y, 0, 0, bounds.Size, Drawing.CopyPixelOperation.SourceCopy);
+        }
+
+        DrawingImaging.BitmapData data = bmp.LockBits(
+            new Drawing.Rectangle(0, 0, width, height),
+            DrawingImaging.ImageLockMode.ReadOnly,
             DrawingImaging.PixelFormat.Format32bppArgb);
 
         try
         {
-            using Drawing.Graphics g = Drawing.Graphics.FromImage(bmp);
-            g.CopyFromScreen(bounds.X, bounds.Y, 0, 0, bounds.Size, Drawing.CopyPixelOperation.SourceCopy);
-            return bmp;
+            byte[] buffer = new byte[width * height * 4];
+            int rowBytes = width * 4;
+            for (int y = 0; y < height; y++)
+            {
+                IntPtr srcRow = IntPtr.Add(data.Scan0, y * data.Stride);
+                Marshal.Copy(srcRow, buffer, y * rowBytes, rowBytes);
+            }
+
+            return buffer;
         }
-        catch
+        finally
         {
-            bmp.Dispose();
-            throw;
+            bmp.UnlockBits(data);
         }
     }
 

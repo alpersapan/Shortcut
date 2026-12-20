@@ -1,8 +1,11 @@
+using System.Collections;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using System.Xml.XPath;
 
 namespace Shortcut.Tools.XmlViewer;
 
@@ -14,7 +17,14 @@ public sealed record XmlParseResult(
     int AttributeCount,
     string? ErrorMessage = null,
     int? ErrorLine = null,
-    int? ErrorPosition = null);
+    int? ErrorPosition = null,
+    XDocument? Document = null);
+
+public sealed record XmlXPathResult(
+    bool IsValid,
+    int MatchCount,
+    string? ScalarValue = null,
+    string? ErrorMessage = null);
 
 public static class XmlViewerService
 {
@@ -56,7 +66,8 @@ public static class XmlViewerService
                 IsEmpty: false,
                 RootNode: rootNode,
                 ElementCount: elementCount,
-                AttributeCount: attributeCount);
+                AttributeCount: attributeCount,
+                Document: doc);
         }
         catch (XmlException ex)
         {
@@ -128,6 +139,133 @@ public static class XmlViewerService
         int matchCount = 0;
         FilterNode(root, trimmed, ref matchCount);
         return matchCount;
+    }
+
+    public static bool LooksLikeXPathQuery(string? query)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            return false;
+        }
+
+        string trimmed = query.Trim();
+        return trimmed.StartsWith('/') ||
+               trimmed.StartsWith(".//", StringComparison.Ordinal) ||
+               trimmed.StartsWith("./", StringComparison.Ordinal) ||
+               trimmed.StartsWith("count(", StringComparison.OrdinalIgnoreCase) ||
+               trimmed.StartsWith("sum(", StringComparison.OrdinalIgnoreCase) ||
+               trimmed.StartsWith("string(", StringComparison.OrdinalIgnoreCase) ||
+               trimmed.StartsWith("concat(", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static XmlXPathResult ApplyXPathSearch(XmlTreeNode? root, XDocument? doc, string? xpathQuery)
+    {
+        if (root is null || doc is null || string.IsNullOrWhiteSpace(xpathQuery))
+        {
+            if (root is not null)
+            {
+                ResetSearch(root);
+            }
+
+            return new XmlXPathResult(true, 0);
+        }
+
+        string expr = xpathQuery.Trim();
+        try
+        {
+            XmlNamespaceManager nsManager = BuildNamespaceManager(doc);
+            object? evaluated = doc.XPathEvaluate(expr, nsManager);
+
+            if (evaluated is IEnumerable enumerable and not string)
+            {
+                var matchedElements = new HashSet<XElement>(ReferenceEqualityComparer.Instance);
+                foreach (object? item in enumerable)
+                {
+                    switch (item)
+                    {
+                        case XElement el:
+                            matchedElements.Add(el);
+                            break;
+                        case XAttribute attr when attr.Parent is not null:
+                            matchedElements.Add(attr.Parent);
+                            break;
+                        case XNode node when node.Parent is not null:
+                            matchedElements.Add(node.Parent);
+                            break;
+                    }
+                }
+
+                int matchCount = 0;
+                FilterByXPathElements(root, matchedElements, ref matchCount);
+                return new XmlXPathResult(true, matchCount);
+            }
+
+            // Scalar result (e.g., count(//Item), sum(//Price), boolean, string)
+            ResetSearch(root);
+            string scalar = evaluated switch
+            {
+                null => "(boş)",
+                double d => d.ToString("G", CultureInfo.InvariantCulture),
+                bool b => b ? "true" : "false",
+                _ => evaluated.ToString() ?? string.Empty
+            };
+
+            return new XmlXPathResult(true, 0, ScalarValue: scalar);
+        }
+        catch (XPathException ex)
+        {
+            ResetSearch(root);
+            return new XmlXPathResult(false, 0, ErrorMessage: ex.Message);
+        }
+        catch (Exception ex)
+        {
+            ResetSearch(root);
+            return new XmlXPathResult(false, 0, ErrorMessage: ex.Message);
+        }
+    }
+
+    private static XmlNamespaceManager BuildNamespaceManager(XDocument doc)
+    {
+        var ns = new XmlNamespaceManager(new NameTable());
+        if (doc.Root is not null)
+        {
+            foreach (XAttribute attr in doc.Root.Attributes().Where(a => a.IsNamespaceDeclaration))
+            {
+                if (attr.Name.Namespace != XNamespace.None && !string.IsNullOrEmpty(attr.Name.LocalName))
+                {
+                    ns.AddNamespace(attr.Name.LocalName, attr.Value);
+                }
+            }
+        }
+
+        return ns;
+    }
+
+    private static bool FilterByXPathElements(XmlTreeNode node, HashSet<XElement> matched, ref int matchCount)
+    {
+        bool selfMatches = node.SourceElement is not null && matched.Contains(node.SourceElement);
+        if (selfMatches)
+        {
+            matchCount++;
+        }
+
+        bool anyChildMatches = false;
+        foreach (XmlTreeNode child in node.Children)
+        {
+            if (FilterByXPathElements(child, matched, ref matchCount))
+            {
+                anyChildMatches = true;
+            }
+        }
+
+        node.IsMatch = selfMatches;
+        node.IsVisible = selfMatches || anyChildMatches;
+        if (anyChildMatches)
+        {
+            node.IsExpanded = true;
+        }
+
+        return node.IsVisible;
     }
 
     public static void SetExpandedRecursive(XmlTreeNode? node, bool isExpanded)
@@ -309,6 +447,7 @@ public static class XmlViewerService
             Value = leafValue,
             XPath = currentXPath,
             RawXmlFactory = () => capturedElement.ToString(SaveOptions.None),
+            SourceElement = capturedElement,
             Attributes = attributes,
             Children = children,
             IsExpanded = depth < 3

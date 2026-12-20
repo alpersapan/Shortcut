@@ -1,5 +1,7 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Shortcut.Core;
 using Shortcut.Tools.ColorPicker;
 using Shortcut.Tools.HtmlViewer;
@@ -9,7 +11,9 @@ using Shortcut.Tools.PasswordGenerator;
 using Shortcut.Tools.PresentationPointer;
 using Shortcut.Tools.ScreenCapture;
 using Shortcut.Tools.ScreenRuler;
+using Shortcut.Tools.TextDiff;
 using Shortcut.Tools.TextExpander;
+using Shortcut.Tools.TextTools;
 using Shortcut.Tools.XmlViewer;
 using Shortcut.UI;
 
@@ -32,6 +36,7 @@ public partial class App : Application
     private PopupHostWindow? _popupHost;
     private ChordHintWindow? _chordHintWindow;
     private TrayIconManager? _trayIconManager;
+    private DispatcherTimer? _idleMemoryTrimTimer;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -73,6 +78,7 @@ public partial class App : Application
         var registry = new ToolRegistry();
         registry.Register(new PasswordGeneratorTool(settings, settingsService));
         registry.Register(new TextExpanderTool(settings, settingsService, _textExpanderEngine));
+        registry.Register(new TextToolsTool());
         registry.Register(new ColorPickerTool(settings, settingsService));
         registry.Register(new ScreenRulerTool());
         registry.Register(new ScreenCaptureTool());
@@ -81,9 +87,16 @@ public partial class App : Application
         registry.Register(new XmlViewerTool());
         registry.Register(new HtmlViewerTool());
         registry.Register(new JsonViewerTool());
+        registry.Register(new TextDiffTool());
 
-        _popupHost = new PopupHostWindow();
-        _chordHintWindow = new ChordHintWindow();
+        _idleMemoryTrimTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+        _idleMemoryTrimTimer.Tick += (_, _) =>
+        {
+            _idleMemoryTrimTimer.Stop();
+            TrimWorkingSetIfIdle();
+        };
+
+        // PopupHostWindow and ChordHintWindow are created lazily on first use to minimize startup RAM.
         _hubWindow = new HubWindow(
             registry.Tools,
             HubHotkey,
@@ -91,10 +104,20 @@ public partial class App : Application
             settingsService,
             onSelectTool: tool => ActivateTool(tool, fromTrayClick: false),
             onExit: () => Dispatcher.Invoke(Shutdown));
+        _hubWindow.Hidden += ScheduleIdleMemoryTrim;
 
         _hotkeyManager = new HotkeyManager();
         _hotkeyManager.ChordStateChanged += state =>
-            Dispatcher.Invoke(() => _chordHintWindow.UpdateChordState(state));
+            Dispatcher.Invoke(() =>
+            {
+                if (!state.IsActive && _chordHintWindow is null)
+                {
+                    return;
+                }
+
+                _chordHintWindow ??= new ChordHintWindow();
+                _chordHintWindow.UpdateChordState(state);
+            });
 
         var failedHotkeys = new List<string>();
 
@@ -113,7 +136,7 @@ public partial class App : Application
             bool ok = _hotkeyManager.Register(
                 capturedTool.DefaultHotkey,
                 capturedTool.DisplayName,
-                () => Dispatcher.Invoke(() => ActivateTool(capturedTool, fromTrayClick: false)),
+                () => Dispatcher.Invoke(() => ActivateTool(capturedTool, fromTrayClick: false, fromHotkey: true)),
                 out string? error);
 
             if (!ok)
@@ -201,7 +224,7 @@ public partial class App : Application
         _hubWindow.ShowHub(openSettings: true);
     }
 
-    private async void ActivateTool(ITool tool, bool fromTrayClick)
+    private async void ActivateTool(ITool tool, bool fromTrayClick, bool fromHotkey = false)
     {
         bool hubWasVisible = _hubWindow?.IsVisible == true;
         _hubWindow?.Hide();
@@ -219,20 +242,40 @@ public partial class App : Application
 
         if (tool.PresentationMode == ToolPresentationMode.Window)
         {
+            _idleMemoryTrimTimer?.Stop();
             if (!_toolWindows.TryGetValue(tool.Id, out ToolWindowHost? host))
             {
                 host = new ToolWindowHost(tool);
+                host.Hidden += ScheduleIdleMemoryTrim;
                 _toolWindows[tool.Id] = host;
+            }
+
+            if (fromHotkey && tool is ScreenCaptureTool captureTool)
+            {
+                bool hostWasVisible = host.IsVisible;
+                if (hostWasVisible)
+                {
+                    host.Hide();
+                }
+
+                bool captured = await captureTool.CaptureRegionDirectAsync(waitBeforeCapture: hubWasVisible || hostWasVisible);
+                if (captured)
+                {
+                    host.ShowAndFocus();
+                }
+                else
+                {
+                    ScheduleIdleMemoryTrim();
+                }
+
+                return;
             }
 
             host.ShowAndFocus();
             return;
         }
 
-        if (_popupHost is null)
-        {
-            return;
-        }
+        _popupHost ??= new PopupHostWindow();
 
         if (fromTrayClick && _popupHost.WasJustHiddenRecently)
         {
@@ -240,6 +283,30 @@ public partial class App : Application
         }
 
         _popupHost.ToggleTool(tool);
+    }
+
+    private void ScheduleIdleMemoryTrim()
+    {
+        if (_idleMemoryTrimTimer is null || Dispatcher.HasShutdownStarted)
+        {
+            return;
+        }
+
+        _idleMemoryTrimTimer.Stop();
+        _idleMemoryTrimTimer.Start();
+    }
+
+    private void TrimWorkingSetIfIdle()
+    {
+        if ((_hubWindow?.IsVisible == true) ||
+            (_popupHost?.IsVisible == true) ||
+            _toolWindows.Values.Any(w => w.IsVisible))
+        {
+            return;
+        }
+
+        GC.Collect(2, GCCollectionMode.Optimized, blocking: false);
+        SetProcessWorkingSetSize(GetCurrentProcess(), new IntPtr(-1), new IntPtr(-1));
     }
 
     private sealed class DirectToolHost : IToolHost
@@ -252,6 +319,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _idleMemoryTrimTimer?.Stop();
         _wakeListenerCts?.Cancel();
         _wakeListenerCts?.Dispose();
         _wakeHubEvent?.Dispose();
@@ -289,4 +357,10 @@ public partial class App : Application
 
         base.OnExit(e);
     }
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool SetProcessWorkingSetSize(IntPtr process, IntPtr minWorkingSetSize, IntPtr maxWorkingSetSize);
 }

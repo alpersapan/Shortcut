@@ -11,12 +11,13 @@ public sealed class PasswordGeneratorTool(AppSettings settings, SettingsService 
     public string Id => "password-generator";
     public string DisplayName => "Şifre Üretici";
     public string Subtitle => "Güvenli rastgele şifre";
+    public ToolCategory Category => ToolCategory.Metinsel;
     public string IconText => "***";
     public string AccentHex => "#4F8CFF";
     public string SearchKeywords => "password sifre parola random guvenli";
     public HotkeyDefinition DefaultHotkey { get; } = new(ModifierKeys.Control | ModifierKeys.Alt, Key.P);
     public ToolPresentationMode PresentationMode => ToolPresentationMode.Window;
-    public ToolWindowSize WindowSize { get; } = new(Width: 480, Height: 350, MinWidth: 420, MinHeight: 310);
+    public ToolWindowSize WindowSize { get; } = new(Width: 480, Height: 386, MinWidth: 430, MinHeight: 350);
 
     public FrameworkElement CreateView(IToolHost host)
     {

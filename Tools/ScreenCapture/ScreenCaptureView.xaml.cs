@@ -13,8 +13,34 @@ namespace Shortcut.Tools.ScreenCapture;
 
 public partial class ScreenCaptureView : UserControl
 {
+    private abstract record StudioAction;
+    private sealed record AddAnnotationAction(CaptureAnnotation Annotation) : StudioAction;
+    private sealed record MoveAnnotationAction(int Index, Drawing.PointF OldStart, Drawing.PointF OldEnd, Drawing.PointF NewStart, Drawing.PointF NewEnd) : StudioAction;
+    private sealed record DeleteAnnotationAction(int Index, CaptureAnnotation Annotation) : StudioAction;
+    private sealed record EditTextAnnotationAction(int Index, string OldText, string NewText) : StudioAction;
+    private sealed record ClearAnnotationsAction(List<CaptureAnnotation> Removed) : StudioAction;
+    private sealed record CropImageAction(
+        CapturedImageInfo OldBase,
+        List<CaptureAnnotation> OldAnnotations,
+        CapturedImageInfo NewBase,
+        List<CaptureAnnotation> NewAnnotations) : StudioAction;
+
+    private static readonly SolidColorBrush CropBorderBrush = CreateFrozenBrush(255, 56, 189, 248);
+    private static readonly SolidColorBrush CropFillBrush = CreateFrozenBrush(45, 56, 189, 248);
+    private static readonly SolidColorBrush PixelateBorderBrush = CreateFrozenBrush(255, 167, 139, 250);
+    private static readonly SolidColorBrush PixelateFillBrush = CreateFrozenBrush(65, 124, 92, 252);
+
+    private static SolidColorBrush CreateFrozenBrush(byte a, byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromArgb(a, r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
     private readonly IToolHost _host;
     private readonly List<CaptureAnnotation> _annotations = [];
+    private readonly Stack<StudioAction> _undoStack = [];
+    private readonly Stack<StudioAction> _redoStack = [];
     private readonly DispatcherTimer _exportDebounceTimer;
     private readonly DispatcherTimer _feedbackTimer;
 
@@ -26,6 +52,13 @@ public partial class ScreenCaptureView : UserControl
     private int _scalePercent = 100;
     private bool _isCapturing;
     private bool _isDrawing;
+    private bool _isMovingAnnotation;
+    private int _selectedAnnotationIndex = -1;
+    private int? _editingTextAnnotationIndex;
+    private Drawing.PointF _moveOriginStart;
+    private Drawing.PointF _moveOriginEnd;
+    private Drawing.PointF _movePointerDownImage;
+    private DateTime _lastDragPreviewUtc = DateTime.MinValue;
     private Point _dragStartDisplay;
     private Drawing.PointF _dragStartImage;
     private Drawing.PointF? _pendingTextImagePoint;
@@ -64,15 +97,84 @@ public partial class ScreenCaptureView : UserControl
         Dispatcher.BeginInvoke(() => Focus());
     }
 
+    public void OnHidden()
+    {
+        CancelInlineTextPrompt();
+        CancelLiveDrawing();
+    }
+
+    public async Task<bool> CaptureRegionDirectAsync(bool waitBeforeCapture)
+    {
+        if (_isCapturing || Dispatcher.HasShutdownStarted)
+        {
+            return false;
+        }
+
+        _isCapturing = true;
+        try
+        {
+            if (waitBeforeCapture)
+            {
+                await Task.Delay(110);
+            }
+
+            if (Dispatcher.HasShutdownStarted)
+            {
+                return false;
+            }
+
+            var overlay = new RegionCaptureOverlayWindow();
+            bool? result = overlay.ShowDialog();
+
+            if (result == true && overlay.CapturedBitmap is not null)
+            {
+                using Drawing.Bitmap captured = overlay.CapturedBitmap;
+                CapturedImageInfo info = ScreenCaptureService.CreateFromBitmap(
+                    captured,
+                    $"alinti-{DateTime.Now:HHmmss}");
+                LoadBaseImage(info);
+                ShowFeedback($"Bölge yakalandı ({info.Bitmap.Width} × {info.Bitmap.Height} px) ✓");
+                return true;
+            }
+
+            return false;
+        }
+        catch (Exception ex)
+        {
+            ShowFeedback($"Ekran yakalanamadı: {ex.Message}");
+            return false;
+        }
+        finally
+        {
+            _isCapturing = false;
+        }
+    }
+
     private void CancelInlineTextPrompt()
     {
         InlineTextPrompt.Visibility = Visibility.Collapsed;
         _pendingTextImagePoint = null;
+        _editingTextAnnotationIndex = null;
     }
 
     private void CancelLiveDrawing()
     {
         _isDrawing = false;
+        if (_isMovingAnnotation)
+        {
+            _isMovingAnnotation = false;
+            if (_selectedAnnotationIndex >= 0 && _selectedAnnotationIndex < _annotations.Count)
+            {
+                _annotations[_selectedAnnotationIndex] = _annotations[_selectedAnnotationIndex] with
+                {
+                    Start = _moveOriginStart,
+                    End = _moveOriginEnd
+                };
+                RenderCompositePreviewOnly();
+                UpdateSelectionOverlay();
+            }
+        }
+
         LiveRectPreview.Visibility = Visibility.Collapsed;
         LiveArrowPreview.Visibility = Visibility.Collapsed;
     }
@@ -81,10 +183,69 @@ public partial class ScreenCaptureView : UserControl
     {
         _exportDebounceTimer.Stop();
         _feedbackTimer.Stop();
+        ClearHistoryStacks();
         _compositeBitmap?.Dispose();
         _compositeBitmap = null;
         _baseImage?.Bitmap.Dispose();
         _baseImage = null;
+    }
+
+    private void ClearHistoryStacks()
+    {
+        var liveBase = _baseImage?.Bitmap;
+        var disposed = new HashSet<Drawing.Bitmap>();
+
+        void DisposeStack(Stack<StudioAction> stack)
+        {
+            while (stack.Count > 0)
+            {
+                if (stack.Pop() is CropImageAction crop)
+                {
+                    if (!ReferenceEquals(crop.OldBase.Bitmap, liveBase) && disposed.Add(crop.OldBase.Bitmap))
+                    {
+                        crop.OldBase.Bitmap.Dispose();
+                    }
+
+                    if (!ReferenceEquals(crop.NewBase.Bitmap, liveBase) && disposed.Add(crop.NewBase.Bitmap))
+                    {
+                        crop.NewBase.Bitmap.Dispose();
+                    }
+                }
+            }
+        }
+
+        DisposeStack(_undoStack);
+        DisposeStack(_redoStack);
+    }
+
+    private void ClearRedoStack()
+    {
+        var liveBase = _baseImage?.Bitmap;
+        var undoReferenced = new HashSet<Drawing.Bitmap>();
+        foreach (StudioAction act in _undoStack)
+        {
+            if (act is CropImageAction c)
+            {
+                undoReferenced.Add(c.OldBase.Bitmap);
+                undoReferenced.Add(c.NewBase.Bitmap);
+            }
+        }
+
+        while (_redoStack.Count > 0)
+        {
+            if (_redoStack.Pop() is CropImageAction crop)
+            {
+                if (!ReferenceEquals(crop.NewBase.Bitmap, liveBase) && !undoReferenced.Contains(crop.NewBase.Bitmap))
+                {
+                    crop.NewBase.Bitmap.Dispose();
+                }
+
+                if (!ReferenceEquals(crop.OldBase.Bitmap, liveBase) && !undoReferenced.Contains(crop.OldBase.Bitmap))
+                {
+                    crop.OldBase.Bitmap.Dispose();
+                }
+            }
+        }
     }
 
     public bool HandleKeyDown(KeyEventArgs e)
@@ -106,6 +267,33 @@ public partial class ScreenCaptureView : UserControl
             return true;
         }
 
+        if (e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.None && e.OriginalSource is not TextBox)
+        {
+            ToolMoveRadio.IsChecked = true;
+            return true;
+        }
+
+        if ((e.Key == Key.Delete || e.Key == Key.Back) &&
+            e.OriginalSource is not TextBox &&
+            _selectedAnnotationIndex >= 0 &&
+            _selectedAnnotationIndex < _annotations.Count)
+        {
+            DeleteSelectedAnnotation();
+            return true;
+        }
+
+        if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down &&
+            e.OriginalSource is not TextBox &&
+            _selectedAnnotationIndex >= 0 &&
+            _selectedAnnotationIndex < _annotations.Count)
+        {
+            float step = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? 10f : 2f;
+            float dx = e.Key == Key.Left ? -step : e.Key == Key.Right ? step : 0f;
+            float dy = e.Key == Key.Up ? -step : e.Key == Key.Down ? step : 0f;
+            NudgeSelectedAnnotation(dx, dy);
+            return true;
+        }
+
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.V && e.OriginalSource is not TextBox)
         {
             TryPasteFromClipboard();
@@ -114,7 +302,13 @@ public partial class ScreenCaptureView : UserControl
 
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Z && e.OriginalSource is not TextBox)
         {
-            UndoLastAnnotation();
+            UndoLastAction();
+            return true;
+        }
+
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Y && e.OriginalSource is not TextBox)
+        {
+            RedoLastAction();
             return true;
         }
 
@@ -250,9 +444,11 @@ public partial class ScreenCaptureView : UserControl
 
     private void LoadBaseImage(CapturedImageInfo info)
     {
+        ClearHistoryStacks();
         _baseImage?.Bitmap.Dispose();
         _baseImage = info;
         _annotations.Clear();
+        _selectedAnnotationIndex = -1;
         _scalePercent = 100;
 
         EmptyStatePanel.Visibility = Visibility.Collapsed;
@@ -306,11 +502,123 @@ public partial class ScreenCaptureView : UserControl
 
             OutputDimensionsText.Text = $"{dimLabel}  •  {fmtLabel}";
             OutputSizeText.Text = $"Boyut: {ScreenCaptureService.FormatByteSize(_exportBytes.LongLength)}";
+            UpdateSelectionOverlay();
         }
         catch (Exception ex)
         {
             ShowFeedback($"İşleme hatası: {ex.Message}");
         }
+    }
+
+    private void RenderCompositePreviewOnly()
+    {
+        if (_baseImage is null)
+        {
+            return;
+        }
+
+        try
+        {
+            BeautifyOptions beautify = GetBeautifyOptions();
+            Drawing.Bitmap newComposite = ScreenCaptureService.RenderComposite(_baseImage.Bitmap, _annotations, beautify);
+            Drawing.Bitmap? oldComposite = _compositeBitmap;
+            _compositeBitmap = newComposite;
+            oldComposite?.Dispose();
+            PreviewImage.Source = ScreenCaptureService.BitmapToWpfSource(_compositeBitmap);
+        }
+        catch
+        {
+            // Ignore transient preview errors while dragging.
+        }
+    }
+
+    private bool TryMapBaseImageRectToDisplay(Drawing.RectangleF imgRect, out Rect displayRect)
+    {
+        displayRect = Rect.Empty;
+        if (_baseImage is null || _compositeBitmap is null || PreviewImage.ActualWidth <= 0 || PreviewImage.ActualHeight <= 0)
+        {
+            return false;
+        }
+
+        BeautifyOptions beautify = GetBeautifyOptions();
+        double offsetX = beautify.Enabled ? beautify.Padding : 0;
+        double offsetY = beautify.Enabled ? beautify.Padding : 0;
+
+        double scaleX = PreviewImage.ActualWidth / _compositeBitmap.Width;
+        double scaleY = PreviewImage.ActualHeight / _compositeBitmap.Height;
+
+        double x = (imgRect.Left + offsetX) * scaleX;
+        double y = (imgRect.Top + offsetY) * scaleY;
+        double w = Math.Max(8, imgRect.Width * scaleX);
+        double h = Math.Max(8, imgRect.Height * scaleY);
+        displayRect = new Rect(x, y, w, h);
+        return true;
+    }
+
+    private void UpdateSelectionOverlay()
+    {
+        if (SelectionOutlineRect is null)
+        {
+            return;
+        }
+
+        if (ToolMoveRadio.IsChecked != true ||
+            _baseImage is null ||
+            _selectedAnnotationIndex < 0 ||
+            _selectedAnnotationIndex >= _annotations.Count)
+        {
+            SelectionOutlineRect.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        Drawing.RectangleF imgBounds = ScreenCaptureService.GetAnnotationBounds(
+            _annotations[_selectedAnnotationIndex],
+            _baseImage.Bitmap.Width,
+            _baseImage.Bitmap.Height);
+        imgBounds.Inflate(4f, 4f);
+
+        if (TryMapBaseImageRectToDisplay(imgBounds, out Rect displayRect))
+        {
+            Canvas.SetLeft(SelectionOutlineRect, displayRect.X);
+            Canvas.SetTop(SelectionOutlineRect, displayRect.Y);
+            SelectionOutlineRect.Width = displayRect.Width;
+            SelectionOutlineRect.Height = displayRect.Height;
+            SelectionOutlineRect.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            SelectionOutlineRect.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void DeleteSelectedAnnotation()
+    {
+        if (_selectedAnnotationIndex < 0 || _selectedAnnotationIndex >= _annotations.Count)
+        {
+            return;
+        }
+
+        int idx = _selectedAnnotationIndex;
+        CaptureAnnotation removed = _annotations[idx];
+        _annotations.RemoveAt(idx);
+        _selectedAnnotationIndex = -1;
+        RecordAction(new DeleteAnnotationAction(idx, removed));
+        RebuildCompositeAndExport();
+        ShowFeedback("Seçili çizim silindi (Ctrl+Z ile geri al)");
+    }
+
+    private void NudgeSelectedAnnotation(float dx, float dy)
+    {
+        if (_selectedAnnotationIndex < 0 || _selectedAnnotationIndex >= _annotations.Count)
+        {
+            return;
+        }
+
+        CaptureAnnotation current = _annotations[_selectedAnnotationIndex];
+        CaptureAnnotation moved = ScreenCaptureService.OffsetAnnotation(current, dx, dy);
+        _annotations[_selectedAnnotationIndex] = moved;
+        RecordAction(new MoveAnnotationAction(_selectedAnnotationIndex, current.Start, current.End, moved.Start, moved.End));
+        RebuildCompositeAndExport();
     }
 
     private AnnotationToolKind GetActiveTool()
@@ -388,22 +696,140 @@ public partial class ScreenCaptureView : UserControl
 
     private void UpdateAnnotationActionButtons()
     {
-        bool hasAny = _annotations.Count > 0;
-        UndoButton.IsEnabled = hasAny;
-        ClearAnnotationsButton.IsEnabled = hasAny;
+        UndoButton.IsEnabled = _undoStack.Count > 0;
+        RedoButton.IsEnabled = _redoStack.Count > 0;
+        ClearAnnotationsButton.IsEnabled = _annotations.Count > 0;
     }
 
-    private void UndoLastAnnotation()
+    private void RecordAction(StudioAction action)
     {
-        if (_annotations.Count == 0)
+        ClearRedoStack();
+        _undoStack.Push(action);
+        UpdateAnnotationActionButtons();
+    }
+
+    private void UndoLastAction()
+    {
+        if (_undoStack.Count == 0)
         {
             return;
         }
 
-        _annotations.RemoveAt(_annotations.Count - 1);
+        StudioAction action = _undoStack.Pop();
+        switch (action)
+        {
+            case AddAnnotationAction add:
+                _annotations.Remove(add.Annotation);
+                _selectedAnnotationIndex = -1;
+                ShowFeedback("Son çizim geri alındı");
+                break;
+
+            case MoveAnnotationAction move:
+                if (move.Index >= 0 && move.Index < _annotations.Count)
+                {
+                    _annotations[move.Index] = _annotations[move.Index] with { Start = move.OldStart, End = move.OldEnd };
+                }
+
+                ShowFeedback("Taşıma geri alındı");
+                break;
+
+            case DeleteAnnotationAction del:
+                int insertAt = Math.Clamp(del.Index, 0, _annotations.Count);
+                _annotations.Insert(insertAt, del.Annotation);
+                _selectedAnnotationIndex = insertAt;
+                ShowFeedback("Silinen çizim geri yüklendi");
+                break;
+
+            case EditTextAnnotationAction editTxt:
+                if (editTxt.Index >= 0 && editTxt.Index < _annotations.Count)
+                {
+                    _annotations[editTxt.Index] = _annotations[editTxt.Index] with { Text = editTxt.OldText };
+                }
+
+                ShowFeedback("Metin değişikliği geri alındı");
+                break;
+
+            case ClearAnnotationsAction cleared:
+                _annotations.Clear();
+                _annotations.AddRange(cleared.Removed);
+                ShowFeedback("Temizlenen çizimler geri yüklendi");
+                break;
+
+            case CropImageAction crop:
+                _baseImage = crop.OldBase;
+                _annotations.Clear();
+                _annotations.AddRange(crop.OldAnnotations);
+                _selectedAnnotationIndex = -1;
+                ShowFeedback("Kırpma geri alındı");
+                break;
+        }
+
+        _redoStack.Push(action);
         UpdateAnnotationActionButtons();
         RebuildCompositeAndExport();
-        ShowFeedback("Son çizim geri alındı");
+    }
+
+    private void RedoLastAction()
+    {
+        if (_redoStack.Count == 0)
+        {
+            return;
+        }
+
+        StudioAction action = _redoStack.Pop();
+        switch (action)
+        {
+            case AddAnnotationAction add:
+                _annotations.Add(add.Annotation);
+                ShowFeedback("Çizim yinelendi");
+                break;
+
+            case MoveAnnotationAction move:
+                if (move.Index >= 0 && move.Index < _annotations.Count)
+                {
+                    _annotations[move.Index] = _annotations[move.Index] with { Start = move.NewStart, End = move.NewEnd };
+                }
+
+                ShowFeedback("Taşıma yinelendi");
+                break;
+
+            case DeleteAnnotationAction del:
+                if (del.Index >= 0 && del.Index < _annotations.Count)
+                {
+                    _annotations.RemoveAt(del.Index);
+                }
+
+                _selectedAnnotationIndex = -1;
+                ShowFeedback("Silme yinelendi");
+                break;
+
+            case EditTextAnnotationAction editTxt:
+                if (editTxt.Index >= 0 && editTxt.Index < _annotations.Count)
+                {
+                    _annotations[editTxt.Index] = _annotations[editTxt.Index] with { Text = editTxt.NewText };
+                }
+
+                ShowFeedback("Metin değişikliği yinelendi");
+                break;
+
+            case ClearAnnotationsAction:
+                _annotations.Clear();
+                _selectedAnnotationIndex = -1;
+                ShowFeedback("Çizimler yeniden temizlendi");
+                break;
+
+            case CropImageAction crop:
+                _baseImage = crop.NewBase;
+                _annotations.Clear();
+                _annotations.AddRange(crop.NewAnnotations);
+                _selectedAnnotationIndex = -1;
+                ShowFeedback("Kırpma yinelendi");
+                break;
+        }
+
+        _undoStack.Push(action);
+        UpdateAnnotationActionButtons();
+        RebuildCompositeAndExport();
     }
 
     private void CopyConvertedImage()
@@ -573,44 +999,140 @@ public partial class ScreenCaptureView : UserControl
             return;
         }
 
-        AnnotationToolKind activeTool = GetActiveTool();
-
-        if (activeTool == AnnotationToolKind.StepBadge)
+        // Move / Reposition Mode
+        if (ToolMoveRadio.IsChecked == true)
         {
-            int nextStep = _annotations.Count(a => a.Kind == AnnotationToolKind.StepBadge) + 1;
-            _annotations.Add(new CaptureAnnotation(
-                AnnotationToolKind.StepBadge,
+            int hitIdx = ScreenCaptureService.HitTestAnnotation(
+                _annotations,
                 imgPt,
-                imgPt,
-                GetActiveColor(),
-                StepNumber: nextStep));
-            UpdateAnnotationActionButtons();
-            RebuildCompositeAndExport();
+                _baseImage.Bitmap.Width,
+                _baseImage.Bitmap.Height);
+
+            _selectedAnnotationIndex = hitIdx;
+            UpdateSelectionOverlay();
+
+            if (hitIdx < 0)
+            {
+                return;
+            }
+
+            // Double-click on a Text annotation edits it in place!
+            if (e.ClickCount == 2 && _annotations[hitIdx].Kind == AnnotationToolKind.Text)
+            {
+                _editingTextAnnotationIndex = hitIdx;
+                _pendingTextImagePoint = _annotations[hitIdx].Start;
+                InlineTextBox.Text = _annotations[hitIdx].Text ?? string.Empty;
+                InlineTextPrompt.Visibility = Visibility.Visible;
+                Dispatcher.BeginInvoke(() =>
+                {
+                    InlineTextBox.Focus();
+                    InlineTextBox.SelectAll();
+                    Keyboard.Focus(InlineTextBox);
+                });
+                return;
+            }
+
+            _isMovingAnnotation = true;
+            _moveOriginStart = _annotations[hitIdx].Start;
+            _moveOriginEnd = _annotations[hitIdx].End;
+            _movePointerDownImage = imgPt;
+            _lastDragPreviewUtc = DateTime.MinValue;
+            ImageStageGrid.CaptureMouse();
             return;
         }
 
-        if (activeTool == AnnotationToolKind.Text)
+        if (ToolCropRadio.IsChecked != true)
         {
-            _pendingTextImagePoint = imgPt;
-            InlineTextBox.Text = string.Empty;
-            InlineTextPrompt.Visibility = Visibility.Visible;
-            Dispatcher.BeginInvoke(() =>
+            AnnotationToolKind activeTool = GetActiveTool();
+
+            if (activeTool == AnnotationToolKind.StepBadge)
             {
-                InlineTextBox.Focus();
-                Keyboard.Focus(InlineTextBox);
-            });
-            return;
+                int nextStep = _annotations.Count(a => a.Kind == AnnotationToolKind.StepBadge) + 1;
+                var badge = new CaptureAnnotation(
+                    AnnotationToolKind.StepBadge,
+                    imgPt,
+                    imgPt,
+                    GetActiveColor(),
+                    StepNumber: nextStep);
+                _annotations.Add(badge);
+                RecordAction(new AddAnnotationAction(badge));
+                RebuildCompositeAndExport();
+                return;
+            }
+
+            if (activeTool == AnnotationToolKind.Text)
+            {
+                _pendingTextImagePoint = imgPt;
+                InlineTextBox.Text = string.Empty;
+                InlineTextPrompt.Visibility = Visibility.Visible;
+                Dispatcher.BeginInvoke(() =>
+                {
+                    InlineTextBox.Focus();
+                    Keyboard.Focus(InlineTextBox);
+                });
+                return;
+            }
         }
 
         _isDrawing = true;
         _dragStartDisplay = displayPt;
         _dragStartImage = imgPt;
         ImageStageGrid.CaptureMouse();
-        UpdateLiveDrawingPreview(displayPt, activeTool);
+        UpdateLiveDrawingPreview(displayPt, GetActiveTool());
     }
 
     private void ImageStage_MouseMove(object sender, MouseEventArgs e)
     {
+        if (_isMovingAnnotation)
+        {
+            if (e.LeftButton != MouseButtonState.Pressed)
+            {
+                ImageStageGrid.ReleaseMouseCapture();
+                CancelLiveDrawing();
+                return;
+            }
+
+            if (_selectedAnnotationIndex >= 0 &&
+                _selectedAnnotationIndex < _annotations.Count &&
+                TryMapDisplayToBaseImage(e.GetPosition(PreviewImage), out Drawing.PointF curImg))
+            {
+                float dx = curImg.X - _movePointerDownImage.X;
+                float dy = curImg.Y - _movePointerDownImage.Y;
+                _annotations[_selectedAnnotationIndex] = _annotations[_selectedAnnotationIndex] with
+                {
+                    Start = new Drawing.PointF(_moveOriginStart.X + dx, _moveOriginStart.Y + dy),
+                    End = new Drawing.PointF(_moveOriginEnd.X + dx, _moveOriginEnd.Y + dy)
+                };
+
+                UpdateSelectionOverlay();
+
+                // Throttle composite raster re-render to ~60fps during drag for smooth zero-lag motion.
+                DateTime now = DateTime.UtcNow;
+                if ((now - _lastDragPreviewUtc).TotalMilliseconds >= 16)
+                {
+                    _lastDragPreviewUtc = now;
+                    RenderCompositePreviewOnly();
+                }
+            }
+
+            return;
+        }
+
+        if (ToolMoveRadio.IsChecked == true && !_isDrawing && _baseImage is not null)
+        {
+            if (TryMapDisplayToBaseImage(e.GetPosition(PreviewImage), out Drawing.PointF hoverImg))
+            {
+                int hit = ScreenCaptureService.HitTestAnnotation(
+                    _annotations,
+                    hoverImg,
+                    _baseImage.Bitmap.Width,
+                    _baseImage.Bitmap.Height);
+                ImageStageGrid.Cursor = hit >= 0 ? Cursors.SizeAll : Cursors.Arrow;
+            }
+
+            return;
+        }
+
         if (!_isDrawing)
         {
             return;
@@ -628,6 +1150,38 @@ public partial class ScreenCaptureView : UserControl
 
     private void ImageStage_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
+        if (_isMovingAnnotation)
+        {
+            _isMovingAnnotation = false;
+            ImageStageGrid.ReleaseMouseCapture();
+
+            if (_selectedAnnotationIndex >= 0 && _selectedAnnotationIndex < _annotations.Count)
+            {
+                CaptureAnnotation current = _annotations[_selectedAnnotationIndex];
+                float movedDist = MathF.Sqrt(
+                    MathF.Pow(current.Start.X - _moveOriginStart.X, 2) +
+                    MathF.Pow(current.Start.Y - _moveOriginStart.Y, 2));
+
+                if (movedDist > 0.5f)
+                {
+                    RecordAction(new MoveAnnotationAction(
+                        _selectedAnnotationIndex,
+                        _moveOriginStart,
+                        _moveOriginEnd,
+                        current.Start,
+                        current.End));
+                    RebuildCompositeAndExport();
+                    ShowFeedback("Konum güncellendi ✓");
+                }
+                else
+                {
+                    UpdateSelectionOverlay();
+                }
+            }
+
+            return;
+        }
+
         if (!_isDrawing)
         {
             return;
@@ -650,19 +1204,54 @@ public partial class ScreenCaptureView : UserControl
             return;
         }
 
+        if (ToolCropRadio.IsChecked == true && _baseImage is not null)
+        {
+            Drawing.Bitmap? croppedBmp = ScreenCaptureService.CropBitmap(
+                _baseImage.Bitmap,
+                _dragStartImage,
+                endImg,
+                out Drawing.Rectangle cropRect);
+
+            if (croppedBmp is null)
+            {
+                ShowFeedback("Kırpma alanı çok küçük.");
+                return;
+            }
+
+            CapturedImageInfo oldBase = _baseImage;
+            List<CaptureAnnotation> oldAnnotations = [.. _annotations];
+            CapturedImageInfo newBase = oldBase with { Bitmap = croppedBmp };
+
+            List<CaptureAnnotation> shifted = oldAnnotations
+                .Select(a => a with
+                {
+                    Start = new Drawing.PointF(a.Start.X - cropRect.X, a.Start.Y - cropRect.Y),
+                    End = new Drawing.PointF(a.End.X - cropRect.X, a.End.Y - cropRect.Y)
+                })
+                .ToList();
+
+            _baseImage = newBase;
+            _annotations.Clear();
+            _annotations.AddRange(shifted);
+            RecordAction(new CropImageAction(oldBase, oldAnnotations, newBase, [.. shifted]));
+            RebuildCompositeAndExport();
+            ShowFeedback($"Kırpıldı ({cropRect.Width} × {cropRect.Height} px) ✓");
+            return;
+        }
+
         AnnotationToolKind tool = GetActiveTool();
         float stroke = _baseImage is not null
             ? Math.Clamp(Math.Min(_baseImage.Bitmap.Width, _baseImage.Bitmap.Height) * 0.005f, 3f, 7f)
             : 4f;
 
-        _annotations.Add(new CaptureAnnotation(
+        var annotation = new CaptureAnnotation(
             tool,
             _dragStartImage,
             endImg,
             GetActiveColor(),
-            StrokeWidth: stroke));
-
-        UpdateAnnotationActionButtons();
+            StrokeWidth: stroke);
+        _annotations.Add(annotation);
+        RecordAction(new AddAnnotationAction(annotation));
         RebuildCompositeAndExport();
     }
 
@@ -670,10 +1259,27 @@ public partial class ScreenCaptureView : UserControl
     {
         Color color = GetActiveWpfColor();
 
+        if (ToolCropRadio.IsChecked == true)
+        {
+            LiveArrowPreview.Visibility = Visibility.Collapsed;
+            double cLeft = Math.Min(_dragStartDisplay.X, currentDisplay.X);
+            double cTop = Math.Min(_dragStartDisplay.Y, currentDisplay.Y);
+            Canvas.SetLeft(LiveRectPreview, cLeft);
+            Canvas.SetTop(LiveRectPreview, cTop);
+            LiveRectPreview.Width = Math.Max(1, Math.Abs(currentDisplay.X - _dragStartDisplay.X));
+            LiveRectPreview.Height = Math.Max(1, Math.Abs(currentDisplay.Y - _dragStartDisplay.Y));
+            LiveRectPreview.BorderBrush = CropBorderBrush;
+            LiveRectPreview.Background = CropFillBrush;
+            LiveRectPreview.Visibility = Visibility.Visible;
+            return;
+        }
+
         if (tool == AnnotationToolKind.Arrow)
         {
             LiveRectPreview.Visibility = Visibility.Collapsed;
-            LiveArrowPreview.Stroke = new SolidColorBrush(color);
+            var arrowBrush = new SolidColorBrush(color);
+            arrowBrush.Freeze();
+            LiveArrowPreview.Stroke = arrowBrush;
             LiveArrowPreview.X1 = _dragStartDisplay.X;
             LiveArrowPreview.Y1 = _dragStartDisplay.Y;
             LiveArrowPreview.X2 = currentDisplay.X;
@@ -695,17 +1301,21 @@ public partial class ScreenCaptureView : UserControl
 
         if (tool == AnnotationToolKind.Pixelate)
         {
-            LiveRectPreview.BorderBrush = new SolidColorBrush(Color.FromRgb(167, 139, 250));
-            LiveRectPreview.Background = new SolidColorBrush(Color.FromArgb(65, 124, 92, 252));
+            LiveRectPreview.BorderBrush = PixelateBorderBrush;
+            LiveRectPreview.Background = PixelateFillBrush;
         }
         else if (tool == AnnotationToolKind.Highlighter)
         {
+            var hlBrush = new SolidColorBrush(Color.FromArgb(100, color.R, color.G, color.B));
+            hlBrush.Freeze();
             LiveRectPreview.BorderBrush = Brushes.Transparent;
-            LiveRectPreview.Background = new SolidColorBrush(Color.FromArgb(100, color.R, color.G, color.B));
+            LiveRectPreview.Background = hlBrush;
         }
         else
         {
-            LiveRectPreview.BorderBrush = new SolidColorBrush(color);
+            var rectBrush = new SolidColorBrush(color);
+            rectBrush.Freeze();
+            LiveRectPreview.BorderBrush = rectBrush;
             LiveRectPreview.Background = Brushes.Transparent;
         }
 
@@ -726,30 +1336,80 @@ public partial class ScreenCaptureView : UserControl
             string text = InlineTextBox.Text.Trim();
             InlineTextPrompt.Visibility = Visibility.Collapsed;
 
-            if (!string.IsNullOrEmpty(text) && _pendingTextImagePoint.HasValue)
+            if (!string.IsNullOrEmpty(text))
             {
-                _annotations.Add(new CaptureAnnotation(
-                    AnnotationToolKind.Text,
-                    _pendingTextImagePoint.Value,
-                    _pendingTextImagePoint.Value,
-                    GetActiveColor(),
-                    Text: text));
-                UpdateAnnotationActionButtons();
-                RebuildCompositeAndExport();
+                if (_editingTextAnnotationIndex.HasValue &&
+                    _editingTextAnnotationIndex.Value >= 0 &&
+                    _editingTextAnnotationIndex.Value < _annotations.Count)
+                {
+                    int editIdx = _editingTextAnnotationIndex.Value;
+                    string oldText = _annotations[editIdx].Text ?? string.Empty;
+                    if (!string.Equals(oldText, text, StringComparison.Ordinal))
+                    {
+                        _annotations[editIdx] = _annotations[editIdx] with { Text = text };
+                        RecordAction(new EditTextAnnotationAction(editIdx, oldText, text));
+                        RebuildCompositeAndExport();
+                        ShowFeedback("Metin güncellendi ✓");
+                    }
+                }
+                else if (_pendingTextImagePoint.HasValue)
+                {
+                    var txtAnn = new CaptureAnnotation(
+                        AnnotationToolKind.Text,
+                        _pendingTextImagePoint.Value,
+                        _pendingTextImagePoint.Value,
+                        GetActiveColor(),
+                        Text: text);
+                    _annotations.Add(txtAnn);
+                    RecordAction(new AddAnnotationAction(txtAnn));
+                    RebuildCompositeAndExport();
+                }
             }
 
             _pendingTextImagePoint = null;
+            _editingTextAnnotationIndex = null;
             e.Handled = true;
             Focus();
         }
     }
 
-    private void UndoButton_Click(object sender, RoutedEventArgs e) => UndoLastAnnotation();
+    private void DrawTool_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || ImageStageGrid is null)
+        {
+            return;
+        }
+
+        if (ToolMoveRadio.IsChecked == true)
+        {
+            ImageStageGrid.Cursor = Cursors.Arrow;
+            UpdateSelectionOverlay();
+        }
+        else
+        {
+            _selectedAnnotationIndex = -1;
+            ImageStageGrid.Cursor = Cursors.Cross;
+            UpdateSelectionOverlay();
+        }
+    }
+
+    private void PreviewImage_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateSelectionOverlay();
+
+    private void UndoButton_Click(object sender, RoutedEventArgs e) => UndoLastAction();
+
+    private void RedoButton_Click(object sender, RoutedEventArgs e) => RedoLastAction();
 
     private void ClearAnnotationsButton_Click(object sender, RoutedEventArgs e)
     {
+        if (_annotations.Count == 0)
+        {
+            return;
+        }
+
+        List<CaptureAnnotation> removed = [.. _annotations];
         _annotations.Clear();
-        UpdateAnnotationActionButtons();
+        _selectedAnnotationIndex = -1;
+        RecordAction(new ClearAnnotationsAction(removed));
         RebuildCompositeAndExport();
         ShowFeedback("Tüm çizimler temizlendi");
     }

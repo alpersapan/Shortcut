@@ -20,6 +20,8 @@ public partial class ColorPickerView : UserControl
     private readonly DispatcherTimer _feedbackTimer;
 
     private RgbColor _currentColor = new(79, 140, 255);
+    private RgbColor _contrastFg = new(248, 250, 252);
+    private RgbColor _contrastBg = new(21, 24, 32);
     private bool _suppressUiEvents;
     private bool _isPickingFromScreen;
 
@@ -46,6 +48,7 @@ public partial class ColorPickerView : UserControl
 
         ApplyColorToUi(_currentColor, updateInputText: true);
         RebuildRecentSwatches();
+        UpdateContrastPairUi();
     }
 
     public void OnShown()
@@ -168,11 +171,135 @@ public partial class ColorPickerView : UserControl
             double whiteContrast = ColorPickerService.GetContrastRatio(color, WhiteColor);
             double blackContrast = ColorPickerService.GetContrastRatio(color, BlackColor);
             ContrastInfoText.Text = $"Kontrast — Beyaz: {whiteContrast:0.0}:1 • Siyah: {blackContrast:0.0}:1";
+
+            RebuildShadesAndHarmonies(color);
         }
         finally
         {
             _suppressUiEvents = false;
         }
+    }
+
+    private void RebuildShadesAndHarmonies(RgbColor color)
+    {
+        ShadesStripPanel.Children.Clear();
+        foreach ((string label, RgbColor shade) in ColorPickerService.GenerateShades(color))
+        {
+            RgbColor captured = shade;
+            string hex = ColorPickerService.ToHex(shade);
+            var tile = new Border
+            {
+                Background = new SolidColorBrush(shade.ToWpfColor()),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(45, 52, 70)),
+                BorderThickness = new Thickness(0.5),
+                CornerRadius = new CornerRadius(4),
+                Margin = new Thickness(1.5, 0, 1.5, 0),
+                Cursor = Cursors.Hand,
+                ToolTip = $"{label}  •  {hex}\nSol Tık: Kopyala  •  Sağ Tık: Rengi Yükle"
+            };
+            tile.MouseLeftButtonDown += (_, _) =>
+            {
+                if (_host.CopyText(hex))
+                {
+                    ShowFeedback($"Ton {label} kopyalandı: {hex}");
+                }
+            };
+            tile.MouseRightButtonDown += (_, _) =>
+            {
+                _currentColor = captured;
+                ApplyColorToUi(_currentColor, updateInputText: true);
+            };
+            ShadesStripPanel.Children.Add(tile);
+        }
+
+        HarmoniesPanel.Children.Clear();
+        foreach ((string name, RgbColor harmony) in ColorPickerService.GenerateHarmonies(color))
+        {
+            RgbColor captured = harmony;
+            string hex = ColorPickerService.ToHex(harmony);
+            var chip = new Border
+            {
+                Background = new SolidColorBrush(Color.FromRgb(21, 24, 32)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(50, 56, 74)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(6, 4, 6, 4),
+                Margin = new Thickness(2, 0, 2, 0),
+                Cursor = Cursors.Hand,
+                ToolTip = $"{name}: {hex}\nSol Tık: Kopyala  •  Sağ Tık: Rengi Yükle"
+            };
+
+            var sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            sp.Children.Add(new Border
+            {
+                Width = 14,
+                Height = 14,
+                CornerRadius = new CornerRadius(3),
+                Background = new SolidColorBrush(harmony.ToWpfColor()),
+                Margin = new Thickness(0, 0, 6, 0)
+            });
+            sp.Children.Add(new TextBlock
+            {
+                Text = name,
+                Foreground = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
+                FontSize = 10.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            chip.Child = sp;
+
+            chip.MouseLeftButtonDown += (_, _) =>
+            {
+                if (_host.CopyText(hex))
+                {
+                    ShowFeedback($"{name} kopyalandı: {hex}");
+                }
+            };
+            chip.MouseRightButtonDown += (_, _) =>
+            {
+                _currentColor = captured;
+                ApplyColorToUi(_currentColor, updateInputText: true);
+            };
+            HarmoniesPanel.Children.Add(chip);
+        }
+    }
+
+    private void UpdateContrastPairUi()
+    {
+        double ratio = ColorPickerService.GetContrastRatio(_contrastFg, _contrastBg);
+        bool passAa = ratio >= 4.5;
+        bool passAaa = ratio >= 7.0;
+
+        ContrastPreviewBox.Background = new SolidColorBrush(_contrastBg.ToWpfColor());
+        ContrastPreviewText.Foreground = new SolidColorBrush(_contrastFg.ToWpfColor());
+        ContrastPreviewText.Text = $"Örnek Metin Aa  •  {ColorPickerService.ToHex(_contrastFg)} / {ColorPickerService.ToHex(_contrastBg)}";
+        ContrastPairRatioText.Text = $"{ratio:0.0}:1";
+
+        WcagAaBadge.Background = new SolidColorBrush(passAa ? Color.FromRgb(20, 83, 45) : Color.FromRgb(127, 29, 29));
+        WcagAaText.Foreground = new SolidColorBrush(passAa ? Color.FromRgb(134, 239, 172) : Color.FromRgb(252, 165, 165));
+        WcagAaText.Text = passAa ? "AA ✓" : "AA ✕";
+
+        WcagAaaBadge.Background = new SolidColorBrush(passAaa ? Color.FromRgb(20, 83, 45) : Color.FromRgb(63, 63, 70));
+        WcagAaaText.Foreground = new SolidColorBrush(passAaa ? Color.FromRgb(134, 239, 172) : Color.FromRgb(161, 161, 170));
+        WcagAaaText.Text = passAaa ? "AAA ✓" : "AAA ✕";
+    }
+
+    private void AssignContrastFg_Click(object sender, RoutedEventArgs e)
+    {
+        _contrastFg = _currentColor;
+        UpdateContrastPairUi();
+    }
+
+    private void AssignContrastBg_Click(object sender, RoutedEventArgs e)
+    {
+        _contrastBg = _currentColor;
+        UpdateContrastPairUi();
+    }
+
+    private void SwapContrastColors_Click(object sender, RoutedEventArgs e)
+    {
+        (_contrastFg, _contrastBg) = (_contrastBg, _contrastFg);
+        UpdateContrastPairUi();
     }
 
     private void AddRecentColor(RgbColor color)

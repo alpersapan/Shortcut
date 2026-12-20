@@ -13,6 +13,7 @@ public sealed class PresentationPointerTool : ITool
     public string Id => "presentation-pointer";
     public string DisplayName => "İşaretçi";
     public string Subtitle => "Ctrl ile konum ping'i, tıklama dalgası ve lazer kalem";
+    public ToolCategory Category => ToolCategory.Ekran;
     public string IconText => "◎";
     public string AccentHex => "#FACC15";
     public string SearchKeywords => "sunum presentation ping isaret ctrl lazer laser pointer odak mouse fare halka ripple destek";

@@ -295,12 +295,14 @@
                 </Grid.ColumnDefinitions>
 
                 <WrapPanel Grid.Column="0" VerticalAlignment="Center">
-                    <RadioButton x:Name="ToolPixelateRadio" GroupName="DrawTool" Style="{StaticResource ToolPillRadioStyle}" Content="🔒 Sansür" IsChecked="True" ToolTip="Sürüklenen alanı piksel mozaik ile sansürle" />
-                    <RadioButton x:Name="ToolArrowRadio" GroupName="DrawTool" Style="{StaticResource ToolPillRadioStyle}" Content="↗ Ok" ToolTip="Ok çiz" />
-                    <RadioButton x:Name="ToolRectRadio" GroupName="DrawTool" Style="{StaticResource ToolPillRadioStyle}" Content="▢ Kutu" ToolTip="Dikdörtgen çerçeve çiz" />
-                    <RadioButton x:Name="ToolHighlightRadio" GroupName="DrawTool" Style="{StaticResource ToolPillRadioStyle}" Content="🖍 Vurgu" ToolTip="Yarı saydam fosforlu vurgu" />
-                    <RadioButton x:Name="ToolStepRadio" GroupName="DrawTool" Style="{StaticResource ToolPillRadioStyle}" Content="① Adım" ToolTip="Tıkladıkça otomatik artan numaralı adım rozeti koy" />
-                    <RadioButton x:Name="ToolTextRadio" GroupName="DrawTool" Style="{StaticResource ToolPillRadioStyle}" Content="T Metin" ToolTip="Görsel üzerine etiket metni ekle" />
+                    <RadioButton x:Name="ToolMoveRadio" GroupName="DrawTool" Style="{StaticResource ToolPillRadioStyle}" Content="✥ Taşı" ToolTip="Eklenen şekilleri ve metinleri seçip sürükleyerek taşı (V) • Metne çift tıkla: düzenle • Delete: sil" Checked="DrawTool_Checked" />
+                    <RadioButton x:Name="ToolPixelateRadio" GroupName="DrawTool" Style="{StaticResource ToolPillRadioStyle}" Content="🔒 Sansür" IsChecked="True" ToolTip="Sürüklenen alanı piksel mozaik ile sansürle" Checked="DrawTool_Checked" />
+                    <RadioButton x:Name="ToolArrowRadio" GroupName="DrawTool" Style="{StaticResource ToolPillRadioStyle}" Content="↗ Ok" ToolTip="Ok çiz" Checked="DrawTool_Checked" />
+                    <RadioButton x:Name="ToolRectRadio" GroupName="DrawTool" Style="{StaticResource ToolPillRadioStyle}" Content="▢ Kutu" ToolTip="Dikdörtgen çerçeve çiz" Checked="DrawTool_Checked" />
+                    <RadioButton x:Name="ToolHighlightRadio" GroupName="DrawTool" Style="{StaticResource ToolPillRadioStyle}" Content="🖍 Vurgu" ToolTip="Yarı saydam fosforlu vurgu" Checked="DrawTool_Checked" />
+                    <RadioButton x:Name="ToolStepRadio" GroupName="DrawTool" Style="{StaticResource ToolPillRadioStyle}" Content="① Adım" ToolTip="Tıkladıkça otomatik artan numaralı adım rozeti koy" Checked="DrawTool_Checked" />
+                    <RadioButton x:Name="ToolTextRadio" GroupName="DrawTool" Style="{StaticResource ToolPillRadioStyle}" Content="T Metin" ToolTip="Görsel üzerine etiket metni ekle" Checked="DrawTool_Checked" />
+                    <RadioButton x:Name="ToolCropRadio" GroupName="DrawTool" Style="{StaticResource ToolPillRadioStyle}" Content="✂ Kırp" ToolTip="Görsel üzerinde sürükleyerek kırp (Ctrl+Z ile geri alınabilir)" Checked="DrawTool_Checked" />
 
                     <Rectangle Width="1" Height="18" Fill="#2E3446" Margin="5,0,9,0" VerticalAlignment="Center" />
 
@@ -320,8 +322,15 @@
                             Height="27"
                             IsEnabled="False"
                             Content="↶ Geri Al"
-                            ToolTip="Son çizimi geri al (Ctrl+Z)"
+                            ToolTip="Son işlemi geri al (Ctrl+Z)"
                             Click="UndoButton_Click" />
+                    <Button x:Name="RedoButton"
+                            Style="{StaticResource ToolbarButtonStyle}"
+                            Height="27"
+                            IsEnabled="False"
+                            Content="↪ İleri Al"
+                            ToolTip="Geri alınan işlemi yinele (Ctrl+Y)"
+                            Click="RedoButton_Click" />
                     <Button x:Name="ClearAnnotationsButton"
                             Style="{StaticResource ToolbarButtonStyle}"
                             Height="27"
@@ -359,10 +368,19 @@
                           MouseLeftButtonUp="ImageStage_MouseLeftButtonUp">
                         <Image x:Name="PreviewImage"
                                Stretch="Uniform"
-                               RenderOptions.BitmapScalingMode="HighQuality" />
+                               RenderOptions.BitmapScalingMode="HighQuality"
+                               SizeChanged="PreviewImage_SizeChanged" />
 
                         <Canvas x:Name="DrawingOverlayCanvas"
                                 IsHitTestVisible="False">
+                            <Rectangle x:Name="SelectionOutlineRect"
+                                       Visibility="Collapsed"
+                                       Stroke="#38BDF8"
+                                       StrokeThickness="1.5"
+                                       StrokeDashArray="4 3"
+                                       Fill="#1638BDF8"
+                                       RadiusX="4"
+                                       RadiusY="4" />
                             <Border x:Name="LiveRectPreview"
                                     Visibility="Collapsed"
                                     BorderBrush="#A78BFA"

@@ -1,0 +1,806 @@
+<UserControl x:Class="Shortcut.Tools.TextDiff.TextDiffView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Shortcut.Tools.TextDiff"
+             xmlns:ui="clr-namespace:Shortcut.UI"
+             Background="#151820">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+
+        <SolidColorBrush x:Key="PanelSurfaceBrush" Color="#1B1F2A" />
+        <SolidColorBrush x:Key="PanelBorderBrush" Color="#2C3140" />
+        <SolidColorBrush x:Key="PrimaryTextBrush" Color="#F3F4F6" />
+        <SolidColorBrush x:Key="SecondaryTextBrush" Color="#9CA3AF" />
+        <SolidColorBrush x:Key="AccentBrush" Color="#A78BFA" />
+
+        <Style x:Key="ToolbarButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#232735" />
+            <Setter Property="Foreground" Value="#E5E7EB" />
+            <Setter Property="BorderBrush" Value="#343A4C" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Border"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#2E3446" />
+                                <Setter TargetName="Border" Property="BorderBrush" Value="#4B556E" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#1E222E" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="AccentToolbarButtonStyle" TargetType="Button" BasedOn="{StaticResource ToolbarButtonStyle}">
+            <Setter Property="Background" Value="#2F2654" />
+            <Setter Property="BorderBrush" Value="#A78BFA" />
+            <Setter Property="Foreground" Value="#EDE9FE" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
+        <Style x:Key="ToolbarToggleStyle" TargetType="ToggleButton">
+            <Setter Property="Background" Value="#232735" />
+            <Setter Property="Foreground" Value="#9CA3AF" />
+            <Setter Property="BorderBrush" Value="#343A4C" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="9,0" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Border"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#2E3446" />
+                                <Setter Property="Foreground" Value="#E5E7EB" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#2F2654" />
+                                <Setter TargetName="Border" Property="BorderBrush" Value="#A78BFA" />
+                                <Setter Property="Foreground" Value="#EDE9FE" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SmallHeaderButtonStyle" TargetType="Button" BasedOn="{StaticResource ToolbarButtonStyle}">
+            <Setter Property="Height" Value="22" />
+            <Setter Property="Padding" Value="7,0" />
+            <Setter Property="Margin" Value="4,0,0,0" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+
+        <Style x:Key="SmallTogglePillStyle" TargetType="ToggleButton" BasedOn="{StaticResource ToolbarToggleStyle}">
+            <Setter Property="Height" Value="22" />
+            <Setter Property="Padding" Value="7,0" />
+            <Setter Property="Margin" Value="4,0,0,0" />
+            <Setter Property="FontSize" Value="10.5" />
+        </Style>
+
+        <Style x:Key="ViewModeRadioStyle" TargetType="RadioButton">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#9CA3AF" />
+            <Setter Property="Padding" Value="9,4" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Pill"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Pill" Property="Background" Value="#30374A" />
+                                <Setter Property="Foreground" Value="#F9FAFB" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="#E5E7EB" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DiffListBoxItemStyle" TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="RowBg"
+                                Background="{TemplateBinding Background}"
+                                BorderThickness="0">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="RowBg" Property="BorderBrush" Value="#A78BFA" />
+                                <Setter TargetName="RowBg" Property="BorderThickness" Value="0,1,0,1" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Side-by-Side Diff Row Template -->
+        <DataTemplate DataType="{x:Type local:SideBySideDiffRow}">
+            <Grid>
+                <!-- Collapsed Equal Lines Divider -->
+                <Border Visibility="{Binding IsSeparator, Converter={StaticResource BoolToVis}}"
+                        Background="#1E2230"
+                        BorderBrush="#2C3244"
+                        BorderThickness="0,1,0,1"
+                        Padding="10,4">
+                    <TextBlock Text="{Binding SeparatorText}"
+                               Foreground="#8B93A7"
+                               FontFamily="Cascadia Mono, Consolas"
+                               FontSize="11"
+                               HorizontalAlignment="Center" />
+                </Border>
+
+                <!-- Normal / Changed Split Row -->
+                <Grid>
+                    <Grid.Style>
+                        <Style TargetType="Grid">
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSeparator}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="42" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="1" />
+                        <ColumnDefinition Width="42" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Left Line Number -->
+                    <Border Grid.Column="0" Padding="0,2,7,2">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="#171B25" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsLeftRemoved}" Value="True">
+                                        <Setter Property="Background" Value="#3D1C22" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsLeftEmptyFiller}" Value="True">
+                                        <Setter Property="Background" Value="#151822" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding LeftLineLabel}"
+                                   Foreground="#7D879E"
+                                   FontFamily="Cascadia Mono, Consolas"
+                                   FontSize="11.5"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Center" />
+                    </Border>
+
+                    <!-- Left Line Text -->
+                    <Border Grid.Column="1" Padding="8,2">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="Transparent" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsLeftRemoved}" Value="True">
+                                        <Setter Property="Background" Value="#2D161B" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsLeftEmptyFiller}" Value="True">
+                                        <Setter Property="Background" Value="#171A23" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock local:DiffInlineHelper.Spans="{Binding LeftSpans}"
+                                   local:DiffInlineHelper.IsRemovedSide="True"
+                                   Foreground="#E5E7EB"
+                                   FontFamily="Cascadia Mono, Consolas, Courier New"
+                                   FontSize="12.5"
+                                   TextWrapping="Wrap" />
+                    </Border>
+
+                    <!-- Center Divider -->
+                    <Rectangle Grid.Column="2" Fill="#2C3140" />
+
+                    <!-- Right Line Number -->
+                    <Border Grid.Column="3" Padding="0,2,7,2">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="#171B25" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsRightAdded}" Value="True">
+                                        <Setter Property="Background" Value="#163728" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsRightEmptyFiller}" Value="True">
+                                        <Setter Property="Background" Value="#151822" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding RightLineLabel}"
+                                   Foreground="#7D879E"
+                                   FontFamily="Cascadia Mono, Consolas"
+                                   FontSize="11.5"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Center" />
+                    </Border>
+
+                    <!-- Right Line Text -->
+                    <Border Grid.Column="4" Padding="8,2">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="Transparent" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsRightAdded}" Value="True">
+                                        <Setter Property="Background" Value="#132B20" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsRightEmptyFiller}" Value="True">
+                                        <Setter Property="Background" Value="#171A23" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock local:DiffInlineHelper.Spans="{Binding RightSpans}"
+                                   local:DiffInlineHelper.IsRemovedSide="False"
+                                   Foreground="#E5E7EB"
+                                   FontFamily="Cascadia Mono, Consolas, Courier New"
+                                   FontSize="12.5"
+                                   TextWrapping="Wrap" />
+                    </Border>
+                </Grid>
+            </Grid>
+        </DataTemplate>
+
+        <!-- Unified Diff Row Template -->
+        <DataTemplate DataType="{x:Type local:UnifiedDiffRow}">
+            <Grid>
+                <Border Visibility="{Binding IsSeparator, Converter={StaticResource BoolToVis}}"
+                        Background="#1E2230"
+                        BorderBrush="#2C3244"
+                        BorderThickness="0,1,0,1"
+                        Padding="10,4">
+                    <TextBlock Text="{Binding SeparatorText}"
+                               Foreground="#8B93A7"
+                               FontFamily="Cascadia Mono, Consolas"
+                               FontSize="11"
+                               HorizontalAlignment="Center" />
+                </Border>
+
+                <Grid>
+                    <Grid.Style>
+                        <Style TargetType="Grid">
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSeparator}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="40" />
+                        <ColumnDefinition Width="40" />
+                        <ColumnDefinition Width="20" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0" Background="#171B25" Padding="0,2,6,2">
+                        <TextBlock Text="{Binding LeftLineLabel}" Foreground="#6B748A" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" HorizontalAlignment="Right" />
+                    </Border>
+                    <Border Grid.Column="1" Background="#171B25" Padding="0,2,6,2" BorderBrush="#262C3B" BorderThickness="0,0,1,0">
+                        <TextBlock Text="{Binding RightLineLabel}" Foreground="#6B748A" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" HorizontalAlignment="Right" />
+                    </Border>
+                    <Border Grid.Column="2" Padding="0,2">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="Transparent" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsRemoved}" Value="True">
+                                        <Setter Property="Background" Value="#3D1C22" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsAdded}" Value="True">
+                                        <Setter Property="Background" Value="#163728" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding Prefix}"
+                                   FontFamily="Cascadia Mono, Consolas"
+                                   FontSize="12.5"
+                                   FontWeight="Bold"
+                                   HorizontalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="#6B7280" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsRemoved}" Value="True">
+                                            <Setter Property="Foreground" Value="#FCA5A5" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsAdded}" Value="True">
+                                            <Setter Property="Foreground" Value="#86EFAC" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Border>
+                    <Border Grid.Column="3" Padding="6,2">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="Transparent" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsRemoved}" Value="True">
+                                        <Setter Property="Background" Value="#2D161B" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsAdded}" Value="True">
+                                        <Setter Property="Background" Value="#132B20" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock local:DiffInlineHelper.Spans="{Binding Spans}"
+                                   local:DiffInlineHelper.IsRemovedSide="{Binding IsRemoved}"
+                                   Foreground="#E5E7EB"
+                                   FontFamily="Cascadia Mono, Consolas, Courier New"
+                                   FontSize="12.5"
+                                   TextWrapping="Wrap" />
+                    </Border>
+                </Grid>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="30" />
+        </Grid.RowDefinitions>
+
+        <!-- Action Toolbar -->
+        <Border Grid.Row="0"
+                Background="#181C25"
+                BorderBrush="{StaticResource PanelBorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="12,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <WrapPanel Grid.Column="0" VerticalAlignment="Center">
+                    <Button Style="{StaticResource AccentToolbarButtonStyle}"
+                            Content="Formatla"
+                            ToolTip="JSON veya XML ise her iki tarafı da formatla (JSON anahtarlarını sıralar)"
+                            Click="AutoFormatButton_Click" />
+                    <Button Style="{StaticResource ToolbarButtonStyle}"
+                            Content="⇄ Değiştir"
+                            ToolTip="Sol ve sağ metinleri yer değiştir"
+                            Click="SwapButton_Click" />
+                    <ToggleButton x:Name="IgnoreWhitespaceToggle"
+                                  Style="{StaticResource ToolbarToggleStyle}"
+                                  Content="Boşluk Yoksay"
+                                  ToolTip="Satır içi ve kenar boşluk farklarını yoksay"
+                                  Click="OptionToggle_Click" />
+                    <ToggleButton x:Name="IgnoreCaseToggle"
+                                  Style="{StaticResource ToolbarToggleStyle}"
+                                  Content="Harf Yoksay"
+                                  ToolTip="Büyük/küçük harf farklarını yoksay"
+                                  Click="OptionToggle_Click" />
+                    <ToggleButton x:Name="OnlyDiffsToggle"
+                                  Style="{StaticResource ToolbarToggleStyle}"
+                                  Content="Sadece Farklar"
+                                  ToolTip="Aynı satırları gizleyip sadece değişen kısımları göster"
+                                  Click="OptionToggle_Click" />
+                    <Button Style="{StaticResource ToolbarButtonStyle}"
+                            Content="↑"
+                            Padding="9,0"
+                            ToolTip="Önceki farka git (Shift+F8)"
+                            Click="PrevDiffButton_Click" />
+                    <Button Style="{StaticResource ToolbarButtonStyle}"
+                            Content="↓"
+                            Padding="9,0"
+                            ToolTip="Sonraki farka git (F8)"
+                            Click="NextDiffButton_Click" />
+                    <Button Style="{StaticResource ToolbarButtonStyle}"
+                            Content="Farkı Kopyala"
+                            ToolTip="Birleşik diff çıktısını panoya kopyala"
+                            Click="CopyDiffButton_Click" />
+                    <Button Style="{StaticResource ToolbarButtonStyle}"
+                            Content="Kaydet"
+                            ToolTip="Diff çıktısını dosyaya kaydet (Ctrl+S)"
+                            Click="SaveDiffButton_Click" />
+                    <Button Style="{StaticResource ToolbarButtonStyle}"
+                            Content="Temizle"
+                            ToolTip="Her iki tarafı temizle"
+                            Click="ClearButton_Click" />
+                </WrapPanel>
+
+                <!-- Layout Mode Switcher -->
+                <Border Grid.Column="1"
+                        Background="#212532"
+                        BorderBrush="{StaticResource PanelBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="7"
+                        Padding="2"
+                        VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="SplitLayoutRadio"
+                                     Style="{StaticResource ViewModeRadioStyle}"
+                                     Content="Bölünmüş"
+                                     IsChecked="True"
+                                     Checked="LayoutMode_Changed" />
+                        <RadioButton x:Name="SideOnlyRadio"
+                                     Style="{StaticResource ViewModeRadioStyle}"
+                                     Content="Yan Yana"
+                                     Checked="LayoutMode_Changed" />
+                        <RadioButton x:Name="UnifiedOnlyRadio"
+                                     Style="{StaticResource ViewModeRadioStyle}"
+                                     Content="Birleşik"
+                                     Checked="LayoutMode_Changed" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- Main Workspace: Input Editors (Top) + Live Diff Result (Bottom) -->
+        <Grid Grid.Row="1" Margin="10,10,10,8">
+            <Grid.RowDefinitions>
+                <RowDefinition x:Name="InputRow" Height="0.95*" MinHeight="120" />
+                <RowDefinition x:Name="HorizontalSplitterRow" Height="10" />
+                <RowDefinition x:Name="DiffRow" Height="1.35*" MinHeight="150" />
+            </Grid.RowDefinitions>
+
+            <!-- Top Row: Left (Orijinal) & Right (Yeni) Editable Inputs -->
+            <Grid x:Name="InputsGrid" Grid.Row="0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MinWidth="180" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="*" MinWidth="180" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left Editor -->
+                <Border Grid.Column="0"
+                        Background="{StaticResource PanelSurfaceBrush}"
+                        BorderBrush="{StaticResource PanelBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        AllowDrop="True"
+                        PreviewDragOver="EditorBorder_PreviewDragOver"
+                        Drop="LeftEditor_Drop">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="32" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <Border Grid.Row="0"
+                                Background="#202432"
+                                BorderBrush="{StaticResource PanelBorderBrush}"
+                                BorderThickness="0,0,0,1"
+                                CornerRadius="8,8,0,0"
+                                Padding="10,0,6,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0"
+                                           Text="Orijinal (Sol)"
+                                           Foreground="#FCA5A5"
+                                           FontSize="11.5"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <ToggleButton x:Name="LeftWrapToggle"
+                                                  Style="{StaticResource SmallTogglePillStyle}"
+                                                  Content="↩ Kaydır"
+                                                  Click="WrapToggle_Click" />
+                                    <Button Style="{StaticResource SmallHeaderButtonStyle}"
+                                            Content="Aç"
+                                            Click="OpenLeftFile_Click" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Grid Grid.Row="1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <ui:LineNumberGutter x:Name="LeftLineGutter"
+                                                 Grid.Column="0"
+                                                 TargetEditor="{Binding ElementName=LeftEditorTextBox}" />
+
+                            <Grid Grid.Column="1">
+                                <TextBox x:Name="LeftEditorTextBox"
+                                         Background="Transparent"
+                                         Foreground="{StaticResource PrimaryTextBrush}"
+                                         CaretBrush="{StaticResource AccentBrush}"
+                                         SelectionBrush="#4C377A"
+                                         BorderThickness="0"
+                                         Padding="8,6"
+                                         FontFamily="Cascadia Mono, Consolas, Courier New"
+                                         FontSize="12.5"
+                                         AcceptsReturn="True"
+                                         AcceptsTab="True"
+                                         TextWrapping="NoWrap"
+                                         VerticalScrollBarVisibility="Auto"
+                                         HorizontalScrollBarVisibility="Auto"
+                                         TextChanged="InputEditor_TextChanged" />
+                                <TextBlock x:Name="LeftPlaceholder"
+                                           Text="Orijinal metni yapıştırın veya dosya sürükleyin..."
+                                           Foreground="#565E73"
+                                           FontSize="12"
+                                           Margin="12,10"
+                                           IsHitTestVisible="False" />
+                            </Grid>
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <GridSplitter Grid.Column="1"
+                              Width="10"
+                              HorizontalAlignment="Stretch"
+                              VerticalAlignment="Stretch"
+                              Background="Transparent"
+                              ShowsPreview="False"
+                              Cursor="SizeWE" />
+
+                <!-- Right Editor -->
+                <Border Grid.Column="2"
+                        Background="{StaticResource PanelSurfaceBrush}"
+                        BorderBrush="{StaticResource PanelBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        AllowDrop="True"
+                        PreviewDragOver="EditorBorder_PreviewDragOver"
+                        Drop="RightEditor_Drop">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="32" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <Border Grid.Row="0"
+                                Background="#202432"
+                                BorderBrush="{StaticResource PanelBorderBrush}"
+                                BorderThickness="0,0,0,1"
+                                CornerRadius="8,8,0,0"
+                                Padding="10,0,6,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0"
+                                           Text="Yeni (Sağ)"
+                                           Foreground="#86EFAC"
+                                           FontSize="11.5"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <ToggleButton x:Name="RightWrapToggle"
+                                                  Style="{StaticResource SmallTogglePillStyle}"
+                                                  Content="↩ Kaydır"
+                                                  Click="WrapToggle_Click" />
+                                    <Button Style="{StaticResource SmallHeaderButtonStyle}"
+                                            Content="Aç"
+                                            Click="OpenRightFile_Click" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Grid Grid.Row="1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <ui:LineNumberGutter x:Name="RightLineGutter"
+                                                 Grid.Column="0"
+                                                 TargetEditor="{Binding ElementName=RightEditorTextBox}" />
+
+                            <Grid Grid.Column="1">
+                                <TextBox x:Name="RightEditorTextBox"
+                                         Background="Transparent"
+                                         Foreground="{StaticResource PrimaryTextBrush}"
+                                         CaretBrush="{StaticResource AccentBrush}"
+                                         SelectionBrush="#4C377A"
+                                         BorderThickness="0"
+                                         Padding="8,6"
+                                         FontFamily="Cascadia Mono, Consolas, Courier New"
+                                         FontSize="12.5"
+                                         AcceptsReturn="True"
+                                         AcceptsTab="True"
+                                         TextWrapping="NoWrap"
+                                         VerticalScrollBarVisibility="Auto"
+                                         HorizontalScrollBarVisibility="Auto"
+                                         TextChanged="InputEditor_TextChanged" />
+                                <TextBlock x:Name="RightPlaceholder"
+                                           Text="Karşılaştırılacak yeni metni yapıştırın veya dosya sürükleyin..."
+                                           Foreground="#565E73"
+                                           FontSize="12"
+                                           Margin="12,10"
+                                           IsHitTestVisible="False" />
+                            </Grid>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- Horizontal Splitter -->
+            <GridSplitter x:Name="HorizontalSplitter"
+                          Grid.Row="1"
+                          Height="10"
+                          HorizontalAlignment="Stretch"
+                          VerticalAlignment="Stretch"
+                          Background="Transparent"
+                          ShowsPreview="False"
+                          Cursor="SizeNS" />
+
+            <!-- Bottom Row: Color-Coded Diff Output -->
+            <Border Grid.Row="2"
+                    Background="{StaticResource PanelSurfaceBrush}"
+                    BorderBrush="{StaticResource PanelBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    ClipToBounds="True">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="32" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0"
+                            Background="#202432"
+                            BorderBrush="{StaticResource PanelBorderBrush}"
+                            BorderThickness="0,0,0,1"
+                            CornerRadius="8,8,0,0"
+                            Padding="10,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="DiffPaneTitle"
+                                       Grid.Column="0"
+                                       Text="Fark Sonucu (Yan Yana)"
+                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center" />
+                            <TextBlock x:Name="DiffNavCounterText"
+                                       Grid.Column="1"
+                                       Foreground="#C4B5FD"
+                                       FontFamily="Cascadia Mono, Consolas"
+                                       FontSize="11"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+
+                    <Grid Grid.Row="1">
+                        <ListBox x:Name="SideBySideDiffList"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 ItemContainerStyle="{StaticResource DiffListBoxItemStyle}"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 VirtualizingStackPanel.IsVirtualizing="True"
+                                 VirtualizingStackPanel.VirtualizationMode="Recycling" />
+
+                        <ListBox x:Name="UnifiedDiffList"
+                                 Visibility="Collapsed"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 ItemContainerStyle="{StaticResource DiffListBoxItemStyle}"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 VirtualizingStackPanel.IsVirtualizing="True"
+                                 VirtualizingStackPanel.VirtualizationMode="Recycling" />
+
+                        <TextBlock x:Name="DiffEmptyHint"
+                                   Text="Sol ve sağ alanlara metin yapıştırdığınızda farklar burada renkli olarak görünür."
+                                   Foreground="#565E73"
+                                   FontSize="12"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   IsHitTestVisible="False" />
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Bottom Status Bar -->
+        <Border Grid.Row="2"
+                Background="#181C25"
+                BorderBrush="{StaticResource PanelBorderBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="12,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse x:Name="StatusDot"
+                             Width="8"
+                             Height="8"
+                             Fill="#6B7280"
+                             Margin="0,0,7,0" />
+                    <TextBlock x:Name="StatusSummaryText"
+                               Text="Hazır"
+                               Foreground="{StaticResource SecondaryTextBrush}"
+                               FontSize="11.5"
+                               VerticalAlignment="Center" />
+                    <TextBlock x:Name="FeedbackText"
+                               Foreground="#4ADE80"
+                               FontSize="11.5"
+                               FontWeight="Medium"
+                               VerticalAlignment="Center"
+                               Margin="14,0,0,0" />
+                </StackPanel>
+
+                <TextBlock Grid.Column="2"
+                           Text="F8 / Shift+F8: Farklar Arası Gez  •  Ctrl+S: Kaydet"
+                           Foreground="#6B7280"
+                           FontSize="10.5"
+                           VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
+

@@ -10,10 +10,17 @@ namespace Shortcut.Tools.PasswordGenerator;
 
 public partial class PasswordGeneratorView : UserControl
 {
-    private static readonly SolidColorBrush WeakBrush = new(Color.FromRgb(239, 68, 68));
-    private static readonly SolidColorBrush MediumBrush = new(Color.FromRgb(245, 158, 11));
-    private static readonly SolidColorBrush StrongBrush = new(Color.FromRgb(34, 197, 94));
-    private static readonly SolidColorBrush VeryStrongBrush = new(Color.FromRgb(16, 185, 129));
+    private static readonly SolidColorBrush WeakBrush = CreateFrozenBrush(239, 68, 68);
+    private static readonly SolidColorBrush MediumBrush = CreateFrozenBrush(245, 158, 11);
+    private static readonly SolidColorBrush StrongBrush = CreateFrozenBrush(34, 197, 94);
+    private static readonly SolidColorBrush VeryStrongBrush = CreateFrozenBrush(16, 185, 129);
+
+    private static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
 
     private readonly IToolHost _host;
     private readonly AppSettings _settings;
@@ -82,6 +89,10 @@ public partial class PasswordGeneratorView : UserControl
             PasswordOptions options = _settings.PasswordGenerator;
             options.Normalize();
 
+            RandomModeRadio.IsChecked = !options.UsePassphrase;
+            PassphraseModeRadio.IsChecked = options.UsePassphrase;
+            SyncModePanels(options.UsePassphrase);
+
             LengthSlider.Value = options.Length;
             LengthValueText.Text = options.Length.ToString();
             UppercaseToggle.IsChecked = options.IncludeUppercase;
@@ -89,11 +100,28 @@ public partial class PasswordGeneratorView : UserControl
             DigitsToggle.IsChecked = options.IncludeDigits;
             SymbolsToggle.IsChecked = options.IncludeSymbols;
             ExcludeAmbiguousToggle.IsChecked = options.ExcludeAmbiguous;
+
+            WordCountSlider.Value = options.WordCount;
+            WordCountValueText.Text = options.WordCount.ToString();
+            PassphraseNumberToggle.IsChecked = options.PassphraseIncludeNumber;
+            PassphraseCapitalizeToggle.IsChecked = options.PassphraseCapitalize;
+            SeparatorCycleButton.Content = $"Ayraç: {options.PassphraseSeparator}";
         }
         finally
         {
             _isInitializing = false;
         }
+    }
+
+    private void SyncModePanels(bool usePassphrase)
+    {
+        if (RandomOptionsPanel is null || PassphraseOptionsPanel is null)
+        {
+            return;
+        }
+
+        RandomOptionsPanel.Visibility = usePassphrase ? Visibility.Collapsed : Visibility.Visible;
+        PassphraseOptionsPanel.Visibility = usePassphrase ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void Regenerate()
@@ -184,6 +212,63 @@ public partial class PasswordGeneratorView : UserControl
         options.IncludeSymbols = symbols;
         options.ExcludeAmbiguous = ExcludeAmbiguousToggle.IsChecked == true;
 
+        _settingsService.Save(_settings);
+        Regenerate();
+    }
+
+    private void ModeRadio_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _isInitializing || PassphraseModeRadio is null)
+        {
+            return;
+        }
+
+        bool usePassphrase = PassphraseModeRadio.IsChecked == true;
+        _settings.PasswordGenerator.UsePassphrase = usePassphrase;
+        SyncModePanels(usePassphrase);
+        _settingsService.Save(_settings);
+        Regenerate();
+    }
+
+    private void WordCountSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!IsLoaded || _isInitializing || WordCountValueText is null)
+        {
+            return;
+        }
+
+        int count = (int)Math.Round(e.NewValue);
+        _settings.PasswordGenerator.WordCount = count;
+        WordCountValueText.Text = count.ToString();
+        _saveDebounceTimer.Stop();
+        _saveDebounceTimer.Start();
+        Regenerate();
+    }
+
+    private void PassphraseOption_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isInitializing)
+        {
+            return;
+        }
+
+        _settings.PasswordGenerator.PassphraseIncludeNumber = PassphraseNumberToggle.IsChecked == true;
+        _settings.PasswordGenerator.PassphraseCapitalize = PassphraseCapitalizeToggle.IsChecked == true;
+        _settingsService.Save(_settings);
+        Regenerate();
+    }
+
+    private void SeparatorCycleButton_Click(object sender, RoutedEventArgs e)
+    {
+        string next = _settings.PasswordGenerator.PassphraseSeparator switch
+        {
+            "-" => ".",
+            "." => "_",
+            _ => "-"
+        };
+
+        _settings.PasswordGenerator.PassphraseSeparator = next;
+        SeparatorCycleButton.Content = $"Ayraç: {next}";
         _settingsService.Save(_settings);
         Regenerate();
     }

@@ -11,6 +11,7 @@ public sealed class HtmlViewerTool : ITool
     public string Id => "html-viewer";
     public string DisplayName => "HTML Görüntüleyici";
     public string Subtitle => "Canlı tarayıcı önizleme ve biçimlendirme";
+    public ToolCategory Category => ToolCategory.Goruntuleyici;
     public string IconText => "H5";
     public string AccentHex => "#FB923C";
     public string SearchKeywords => "html web onizleme preview tarayici browser format pretty minify dom";
@@ -25,6 +26,8 @@ public sealed class HtmlViewerTool : ITool
     }
 
     public void OnShown() => _view?.OnShown();
+
+    public void OnHidden() => _view?.OnHidden();
 
     public bool HandleKeyDown(KeyEventArgs e) => _view?.HandleKeyDown(e) ?? false;
 }

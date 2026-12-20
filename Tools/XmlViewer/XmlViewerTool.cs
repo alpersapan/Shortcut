@@ -11,6 +11,7 @@ public sealed class XmlViewerTool : ITool
     public string Id => "xml-viewer";
     public string DisplayName => "XML Görüntüleyici";
     public string Subtitle => "Biçimlendirme, doğrulama ve ağaç görünümü";
+    public ToolCategory Category => ToolCategory.Goruntuleyici;
     public string IconText => "</>";
     public string AccentHex => "#38BDF8";
     public string SearchKeywords => "xml format pretty minify xpath agac tree dogrula";

@@ -19,7 +19,7 @@ public sealed class TrayIconManager : IDisposable
         Action onExit)
     {
         _trayIcon = AppIconProvider.CreateTrayIcon();
-        _contextMenu = BuildContextMenu(hubHotkey, onOpenHub, onOpenSettings, onExit);
+        _contextMenu = BuildContextMenu(onOpenHub, onOpenSettings, onExit);
 
         _notifyIcon = new WinForms.NotifyIcon
         {
@@ -53,7 +53,6 @@ public sealed class TrayIconManager : IDisposable
     }
 
     private WinForms.ContextMenuStrip BuildContextMenu(
-        HotkeyDefinition hubHotkey,
         Action onOpenHub,
         Action onOpenSettings,
         Action onExit)
@@ -61,7 +60,7 @@ public sealed class TrayIconManager : IDisposable
         var menu = new WinForms.ContextMenuStrip();
 
         _boldMenuFont = new Drawing.Font(menu.Font, Drawing.FontStyle.Bold);
-        var hubItem = new WinForms.ToolStripMenuItem($"Shortcut Hub  ({hubHotkey.DisplayText})")
+        var hubItem = new WinForms.ToolStripMenuItem("Shortcut Hub")
         {
             Font = _boldMenuFont
         };

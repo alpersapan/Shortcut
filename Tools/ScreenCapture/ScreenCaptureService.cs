@@ -178,6 +178,139 @@ public static class ScreenCaptureService
         }
     }
 
+    public static Drawing.Bitmap? CropBitmap(Drawing.Bitmap source, Drawing.PointF start, Drawing.PointF end, out Drawing.Rectangle actualCrop)
+    {
+        Drawing.RectangleF rf = NormalizeRect(start, end);
+        int x1 = Math.Clamp((int)Math.Floor(rf.Left), 0, source.Width);
+        int y1 = Math.Clamp((int)Math.Floor(rf.Top), 0, source.Height);
+        int x2 = Math.Clamp((int)Math.Ceiling(rf.Right), 0, source.Width);
+        int y2 = Math.Clamp((int)Math.Ceiling(rf.Bottom), 0, source.Height);
+
+        int w = x2 - x1;
+        int h = y2 - y1;
+        actualCrop = new Drawing.Rectangle(x1, y1, w, h);
+        if (w < 8 || h < 8)
+        {
+            return null;
+        }
+
+        var cropped = new Drawing.Bitmap(w, h, DrawingImaging.PixelFormat.Format32bppArgb);
+        try
+        {
+            using Drawing.Graphics g = Drawing.Graphics.FromImage(cropped);
+            g.DrawImage(
+                source,
+                new Drawing.Rectangle(0, 0, w, h),
+                new Drawing.Rectangle(x1, y1, w, h),
+                Drawing.GraphicsUnit.Pixel);
+            return cropped;
+        }
+        catch
+        {
+            cropped.Dispose();
+            throw;
+        }
+    }
+
+    public static Drawing.RectangleF GetAnnotationBounds(CaptureAnnotation item, int imgW, int imgH)
+    {
+        switch (item.Kind)
+        {
+            case AnnotationToolKind.StepBadge:
+            {
+                float radius = Math.Clamp(Math.Min(imgW, imgH) * 0.026f, 14f, 24f);
+                return new Drawing.RectangleF(item.Start.X - radius, item.Start.Y - radius, radius * 2f, radius * 2f);
+            }
+
+            case AnnotationToolKind.Text:
+            {
+                string label = string.IsNullOrWhiteSpace(item.Text) ? " " : item.Text;
+                float fontSize = Math.Clamp(Math.Min(imgW, imgH) * 0.028f, 15f, 26f);
+                using var tmpBmp = new Drawing.Bitmap(1, 1);
+                using var g = Drawing.Graphics.FromImage(tmpBmp);
+                using var font = new Drawing.Font("Segoe UI", fontSize, Drawing.FontStyle.Bold, Drawing.GraphicsUnit.Pixel);
+                Drawing.SizeF textSize = g.MeasureString(label, font);
+                const float padX = 10f;
+                const float padY = 5f;
+                return new Drawing.RectangleF(item.Start.X, item.Start.Y, textSize.Width + (padX * 2f), textSize.Height + (padY * 2f));
+            }
+
+            default:
+                return NormalizeRect(item.Start, item.End);
+        }
+    }
+
+    public static int HitTestAnnotation(IReadOnlyList<CaptureAnnotation> annotations, Drawing.PointF point, int imgW, int imgH)
+    {
+        for (int i = annotations.Count - 1; i >= 0; i--)
+        {
+            CaptureAnnotation item = annotations[i];
+            switch (item.Kind)
+            {
+                case AnnotationToolKind.Arrow:
+                {
+                    float threshold = Math.Max(14f, item.StrokeWidth * 3f);
+                    if (DistancePointToSegment(point, item.Start, item.End) <= threshold)
+                    {
+                        return i;
+                    }
+
+                    break;
+                }
+
+                case AnnotationToolKind.StepBadge:
+                {
+                    float radius = Math.Clamp(Math.Min(imgW, imgH) * 0.026f, 14f, 24f) + 6f;
+                    float dx = point.X - item.Start.X;
+                    float dy = point.Y - item.Start.Y;
+                    if ((dx * dx) + (dy * dy) <= radius * radius)
+                    {
+                        return i;
+                    }
+
+                    break;
+                }
+
+                default:
+                {
+                    Drawing.RectangleF bounds = GetAnnotationBounds(item, imgW, imgH);
+                    bounds.Inflate(6f, 6f);
+                    if (bounds.Contains(point))
+                    {
+                        return i;
+                    }
+
+                    break;
+                }
+            }
+        }
+
+        return -1;
+    }
+
+    public static CaptureAnnotation OffsetAnnotation(CaptureAnnotation item, float dx, float dy) =>
+        item with
+        {
+            Start = new Drawing.PointF(item.Start.X + dx, item.Start.Y + dy),
+            End = new Drawing.PointF(item.End.X + dx, item.End.Y + dy)
+        };
+
+    private static float DistancePointToSegment(Drawing.PointF p, Drawing.PointF a, Drawing.PointF b)
+    {
+        float abx = b.X - a.X;
+        float aby = b.Y - a.Y;
+        float lenSq = (abx * abx) + (aby * aby);
+        if (lenSq < 0.0001f)
+        {
+            return MathF.Sqrt(MathF.Pow(p.X - a.X, 2) + MathF.Pow(p.Y - a.Y, 2));
+        }
+
+        float t = Math.Clamp((((p.X - a.X) * abx) + ((p.Y - a.Y) * aby)) / lenSq, 0f, 1f);
+        float projX = a.X + (t * abx);
+        float projY = a.Y + (t * aby);
+        return MathF.Sqrt(MathF.Pow(p.X - projX, 2) + MathF.Pow(p.Y - projY, 2));
+    }
+
     public static Drawing.Bitmap RenderComposite(
         Drawing.Bitmap source,
         IReadOnlyList<CaptureAnnotation> annotations,

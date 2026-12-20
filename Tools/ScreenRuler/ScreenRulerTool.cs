@@ -11,6 +11,7 @@ public sealed class ScreenRulerTool : ITool
     public string Id => "screen-ruler";
     public string DisplayName => "Ekran Cetveli";
     public string Subtitle => "Ekranda piksel boyut ve boşluk ölçümü";
+    public ToolCategory Category => ToolCategory.Gorsel;
     public string IconText => "PX";
     public string AccentHex => "#38BDF8";
     public string SearchKeywords => "ruler cetvel piksel pixel olcum olc mesafe boyut screen";

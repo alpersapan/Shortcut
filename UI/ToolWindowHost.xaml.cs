@@ -10,8 +10,11 @@ namespace Shortcut.UI;
 public partial class ToolWindowHost : Window, IToolHost
 {
     private readonly ITool _tool;
+    private HwndSource? _hwndSource;
     private bool _allowRealClose;
     private bool _hasBeenPositioned;
+
+    public event Action? Hidden;
 
     public ToolWindowHost(ITool tool)
     {
@@ -58,14 +61,14 @@ public partial class ToolWindowHost : Window, IToolHost
         BringToForeground();
     }
 
-    public void RequestClose() => Hide();
+    public void RequestClose() => HideAndNotify();
 
     public bool CopyText(string text) => ClipboardHelper.TrySetText(text);
 
     public bool CopyTextAndClose(string text)
     {
         bool copied = ClipboardHelper.TrySetText(text);
-        Hide();
+        HideAndNotify();
         return copied;
     }
 
@@ -75,16 +78,87 @@ public partial class ToolWindowHost : Window, IToolHost
         Close();
     }
 
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        if (PresentationSource.FromVisual(this) is HwndSource source)
+        {
+            _hwndSource = source;
+            _hwndSource.AddHook(WndProc);
+        }
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        if (_hwndSource is not null)
+        {
+            _hwndSource.RemoveHook(WndProc);
+            _hwndSource = null;
+        }
+
+        base.OnClosed(e);
+    }
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WmGetMinMaxInfo = 0x0024;
+        if (msg == WmGetMinMaxInfo)
+        {
+            ApplyWorkAreaMaxBounds(hwnd, lParam);
+            handled = true;
+        }
+
+        return IntPtr.Zero;
+    }
+
+    private static void ApplyWorkAreaMaxBounds(IntPtr hwnd, IntPtr lParam)
+    {
+        const uint MonitorDefaultToNearest = 0x00000002;
+        IntPtr monitor = MonitorFromWindow(hwnd, MonitorDefaultToNearest);
+        if (monitor == IntPtr.Zero)
+        {
+            return;
+        }
+
+        var monitorInfo = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+        if (!GetMonitorInfo(monitor, ref monitorInfo))
+        {
+            return;
+        }
+
+        RECT work = monitorInfo.rcWork;
+        RECT bounds = monitorInfo.rcMonitor;
+
+        MINMAXINFO mmi = Marshal.PtrToStructure<MINMAXINFO>(lParam);
+        mmi.ptMaxPosition.x = Math.Abs(work.Left - bounds.Left);
+        mmi.ptMaxPosition.y = Math.Abs(work.Top - bounds.Top);
+        mmi.ptMaxSize.x = Math.Abs(work.Right - work.Left);
+        mmi.ptMaxSize.y = Math.Abs(work.Bottom - work.Top);
+        Marshal.StructureToPtr(mmi, lParam, true);
+    }
+
     protected override void OnClosing(CancelEventArgs e)
     {
         if (!_allowRealClose)
         {
             e.Cancel = true;
-            Hide();
+            HideAndNotify();
             return;
         }
 
         base.OnClosing(e);
+    }
+
+    private void HideAndNotify()
+    {
+        if (!IsVisible)
+        {
+            return;
+        }
+
+        Hide();
+        _tool.OnHidden();
+        Hidden?.Invoke();
     }
 
     private void CenterOnWorkArea()
@@ -137,7 +211,7 @@ public partial class ToolWindowHost : Window, IToolHost
     {
         if (WindowState == WindowState.Maximized)
         {
-            RootFrameBorder.Padding = new Thickness(6);
+            RootFrameBorder.Padding = new Thickness(0);
             RootFrameBorder.BorderThickness = new Thickness(0);
             MaximizeButton.Content = "❐";
             MaximizeButton.ToolTip = "Önceki Boyut";
@@ -159,9 +233,50 @@ public partial class ToolWindowHost : Window, IToolHost
             ? WindowState.Normal
             : WindowState.Maximized;
 
-    private void CloseButton_Click(object sender, RoutedEventArgs e) => Hide();
+    private void CloseButton_Click(object sender, RoutedEventArgs e) => HideAndNotify();
 
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT
+    {
+        public int x;
+        public int y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MINMAXINFO
+    {
+        public POINT ptReserved;
+        public POINT ptMaxSize;
+        public POINT ptMaxPosition;
+        public POINT ptMinTrackSize;
+        public POINT ptMaxTrackSize;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+    private struct MONITORINFO
+    {
+        public int cbSize;
+        public RECT rcMonitor;
+        public RECT rcWork;
+        public uint dwFlags;
+    }
 }
 

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Xml.Linq;
 
 namespace Shortcut.Tools.XmlViewer;
 
@@ -38,6 +39,8 @@ public sealed class XmlTreeNode : INotifyPropertyChanged
     {
         init => _rawXmlFactory = value;
     }
+
+    internal XElement? SourceElement { get; init; }
 
     public IReadOnlyList<XmlAttributeItem> Attributes { get; init; } = [];
     public ObservableCollection<XmlTreeNode> Children { get; init; } = [];

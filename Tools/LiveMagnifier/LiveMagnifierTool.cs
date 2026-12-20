@@ -13,6 +13,7 @@ public sealed class LiveMagnifierTool : ITool
     public string Id => "live-magnifier";
     public string DisplayName => "Canlı Mercek";
     public string Subtitle => "Fareyi takip eden 1.5x–10x canlı büyüteç";
+    public ToolCategory Category => ToolCategory.Ekran;
     public string IconText => "2x";
     public string AccentHex => "#38BDF8";
     public string SearchKeywords => "mercek buyutec magnifier zoom lens piksel ekran yakinlastir";

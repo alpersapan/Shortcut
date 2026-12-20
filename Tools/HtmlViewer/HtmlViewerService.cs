@@ -8,7 +8,8 @@ public sealed record HtmlParseResult(
     IReadOnlyList<HtmlTreeNode> RootNodes,
     int ElementCount,
     int AttributeCount,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings,
+    int? FirstWarningLine = null);
 
 public static class HtmlViewerService
 {
@@ -37,9 +38,17 @@ public static class HtmlViewerService
 
         var rootNodes = new List<HtmlTreeNode>();
         var stack = new Stack<HtmlTreeNode>();
+        var stackLines = new Dictionary<HtmlTreeNode, int>(ReferenceEqualityComparer.Instance);
         var warnings = new List<string>();
+        int? firstWarningLine = null;
         int elementCount = 0;
         int attributeCount = 0;
+
+        void AddWarning(string message, int charIndex)
+        {
+            firstWarningLine ??= GetLineNumberAt(rawHtml, charIndex);
+            warnings.Add(message);
+        }
 
         int i = 0;
         int len = rawHtml.Length;
@@ -61,7 +70,7 @@ public static class HtmlViewerService
                     else
                     {
                         commentBody = rawHtml[(i + 4)..].Trim();
-                        warnings.Add("Kapatılmamış HTML yorumu (<!--).");
+                        AddWarning("Kapatılmamış HTML yorumu (<!--).", i);
                         i = len;
                     }
 
@@ -129,9 +138,14 @@ public static class HtmlViewerService
                         continue;
                     }
 
+                    int warningCountBefore = warnings.Count;
                     if (!TryCloseTag(stack, closeName, warnings))
                     {
-                        warnings.Add($"Eşleşmeyen kapanış etiketi: </{closeName}>");
+                        AddWarning($"Eşleşmeyen kapanış etiketi: </{closeName}>", i);
+                    }
+                    else if (warnings.Count > warningCountBefore && firstWarningLine is null)
+                    {
+                        firstWarningLine = GetLineNumberAt(rawHtml, i);
                     }
 
                     continue;
@@ -157,9 +171,10 @@ public static class HtmlViewerService
                     }
                     else
                     {
-                        warnings.Add($"Etiket düzgün kapatılmamış: <{tagName}>");
+                        AddWarning($"Etiket düzgün kapatılmamış: <{tagName}>", i);
                     }
 
+                    int openTagOffset = i;
                     i = pos;
                     elementCount++;
 
@@ -190,7 +205,7 @@ public static class HtmlViewerService
                         else
                         {
                             innerRaw = rawHtml[i..].Trim();
-                            warnings.Add($"Kapatılmamış etiket: <{tagName}>");
+                            AddWarning($"Kapatılmamış etiket: <{tagName}>", openTagOffset);
                             i = len;
                         }
 
@@ -201,6 +216,7 @@ public static class HtmlViewerService
                     }
                     else if (!isVoid)
                     {
+                        stackLines[elementNode] = GetLineNumberAt(rawHtml, openTagOffset);
                         stack.Push(elementNode);
                     }
 
@@ -279,6 +295,11 @@ public static class HtmlViewerService
         while (stack.Count > 0)
         {
             HtmlTreeNode unclosed = stack.Pop();
+            if (firstWarningLine is null && stackLines.TryGetValue(unclosed, out int line))
+            {
+                firstWarningLine = line;
+            }
+
             warnings.Add($"Kapatılmamış etiket: <{unclosed.Name}>");
         }
 
@@ -290,7 +311,23 @@ public static class HtmlViewerService
             RootNodes: rootNodes,
             ElementCount: elementCount,
             AttributeCount: attributeCount,
-            Warnings: warnings);
+            Warnings: warnings,
+            FirstWarningLine: firstWarningLine);
+    }
+
+    private static int GetLineNumberAt(string text, int index)
+    {
+        int line = 1;
+        int limit = Math.Clamp(index, 0, text.Length);
+        for (int idx = 0; idx < limit; idx++)
+        {
+            if (text[idx] == '\n')
+            {
+                line++;
+            }
+        }
+
+        return line;
     }
 
     public static string FormatPretty(string rawHtml) =>

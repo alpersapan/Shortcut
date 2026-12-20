@@ -61,10 +61,33 @@ public sealed class TextExpanderEngine : IDisposable
         _dispatcher = dispatcher;
         _hookCallback = HookProc;
 
-        InstallHook();
+        SyncHookState();
     }
 
     public void ClearBuffer() => _buffer.Clear();
+
+    /// <summary>
+    /// Installs WH_KEYBOARD_LL only when TextExpander is enabled and has at least one active snippet.
+    /// Completely unhooks when paused so background CPU / keystroke latency is zero.
+    /// </summary>
+    public void SyncHookState()
+    {
+        bool shouldBeHooked =
+            !_disposed &&
+            _settings.TextExpander.IsEnabled &&
+            _settings.TextExpander.Snippets.Any(s => s is not null && s.IsEnabled && !string.IsNullOrWhiteSpace(s.Trigger));
+
+        if (shouldBeHooked && _hookHandle == IntPtr.Zero)
+        {
+            InstallHook();
+        }
+        else if (!shouldBeHooked && _hookHandle != IntPtr.Zero)
+        {
+            UnhookWindowsHookEx(_hookHandle);
+            _hookHandle = IntPtr.Zero;
+            _buffer.Clear();
+        }
+    }
 
     private void InstallHook()
     {

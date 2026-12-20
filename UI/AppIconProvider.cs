@@ -8,7 +8,7 @@ namespace Shortcut.UI;
 
 public static class AppIconProvider
 {
-    private static readonly Uri IconPackUri = new("pack://application:,,,/Assets/shortcut.ico", UriKind.Absolute);
+    private static readonly Uri IconPackUri = new("pack://application:,,,/Shortcut;component/Assets/shortcut.ico", UriKind.Absolute);
 
     public static ImageSource GetWpfIcon()
     {

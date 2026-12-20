@@ -9,8 +9,15 @@ namespace Shortcut.Tools.ScreenCapture;
 public partial class PinnedSnipWindow : Window
 {
     private static readonly List<PinnedSnipWindow> ActivePins = [];
-    private static readonly SolidColorBrush IdleBorderBrush = new(Color.FromRgb(70, 78, 102));
-    private static readonly SolidColorBrush HoverBorderBrush = new(Color.FromRgb(167, 139, 250));
+    private static readonly SolidColorBrush IdleBorderBrush = CreateFrozenBrush(70, 78, 102);
+    private static readonly SolidColorBrush HoverBorderBrush = CreateFrozenBrush(167, 139, 250);
+
+    private static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
 
     private readonly BitmapSource _image;
     private readonly double _baseWidth;

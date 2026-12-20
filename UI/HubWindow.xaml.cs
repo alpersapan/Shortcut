@@ -10,8 +10,43 @@ using Shortcut.Core;
 
 namespace Shortcut.UI;
 
-public sealed class HubToolItem
+public abstract class HubListEntry
 {
+    public abstract bool IsCategoryHeader { get; }
+}
+
+public sealed class HubCategoryHeaderItem : HubListEntry
+{
+    private static readonly SolidColorBrush PinnedAccent = CreateFrozenBrush(251, 191, 36);
+    private static readonly SolidColorBrush PinnedTitle = CreateFrozenBrush(253, 224, 71);
+    private static readonly SolidColorBrush NormalAccent = CreateFrozenBrush(147, 197, 253);
+    private static readonly SolidColorBrush NormalTitle = CreateFrozenBrush(156, 163, 175);
+
+    public override bool IsCategoryHeader => true;
+    public required string CategoryKey { get; init; }
+    public required string Title { get; init; }
+    public required string Icon { get; init; }
+    public required bool IsCollapsed { get; init; }
+    public bool IsPinnedGroup { get; init; }
+
+    public string ChevronGlyph => IsCollapsed ? "▸" : "▾";
+    public Brush AccentBrush => IsPinnedGroup ? PinnedAccent : NormalAccent;
+    public Brush TitleBrush => IsPinnedGroup ? PinnedTitle : NormalTitle;
+
+    private static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+}
+
+public sealed class HubToolItem : HubListEntry
+{
+    private static readonly SolidColorBrush PinnedStarBrush = CreateFrozenBrush(251, 191, 36);
+    private static readonly SolidColorBrush UnpinnedStarBrush = CreateFrozenBrush(82, 91, 112);
+
+    public override bool IsCategoryHeader => false;
     public required ITool Tool { get; init; }
     public string DisplayName => Tool.DisplayName;
     public string Subtitle => Tool.Subtitle;
@@ -20,6 +55,12 @@ public sealed class HubToolItem
     public required Brush IconBackground { get; init; }
     public required Brush IconBorder { get; init; }
     public required Brush IconForeground { get; init; }
+    public bool IsPinned { get; init; }
+
+    public string PinGlyph => IsPinned ? "★" : "☆";
+    public Brush PinBrush => IsPinned ? PinnedStarBrush : UnpinnedStarBrush;
+    public string PinToolTip => IsPinned ? "Sabitlemeyi kaldır" : "Sabitlenenler bölümüne ekle";
+    public string PinMenuHeader => IsPinned ? "☆ Sabitlemeyi Kaldır" : "★ Sabitlenenlere Ekle";
 
     public bool Matches(string query)
     {
@@ -30,15 +71,35 @@ public sealed class HubToolItem
 
         return Tool.DisplayName.Contains(query, StringComparison.CurrentCultureIgnoreCase)
                || Tool.Subtitle.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+               || Tool.Category.GetDisplayName().Contains(query, StringComparison.CurrentCultureIgnoreCase)
                || Tool.Id.Contains(query, StringComparison.OrdinalIgnoreCase)
                || Tool.SearchKeywords.Contains(query, StringComparison.CurrentCultureIgnoreCase)
                || Tool.DefaultHotkey.DisplayText.Contains(query, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
     }
 }
 
 public partial class HubWindow : Window
 {
-    private readonly List<HubToolItem> _allItems;
+    private const string PinnedCategoryKey = "Pinned";
+    private const double DefaultWindowHeight = 580;
+
+    private static readonly ToolCategory[] CategoryOrder =
+    [
+        ToolCategory.Metinsel,
+        ToolCategory.Gorsel,
+        ToolCategory.Ekran,
+        ToolCategory.Goruntuleyici
+    ];
+
+    private readonly IReadOnlyList<ITool> _allTools;
+    private readonly Dictionary<string, (Brush Bg, Brush Border, Brush Fg)> _toolBrushes = new(StringComparer.OrdinalIgnoreCase);
     private readonly AppSettings _settings;
     private readonly SettingsService _settingsService;
     private readonly Action<ITool> _onSelectTool;
@@ -46,6 +107,9 @@ public partial class HubWindow : Window
 
     private bool _allowRealClose;
     private DateTime _lastHiddenUtc = DateTime.MinValue;
+    private string? _lastSelectedToolId;
+
+    public event Action? Hidden;
 
     public HubWindow(
         IReadOnlyList<ITool> tools,
@@ -55,12 +119,16 @@ public partial class HubWindow : Window
         Action<ITool> onSelectTool,
         Action onExit)
     {
+        _allTools = tools;
         _settings = settings;
         _settingsService = settingsService;
         _onSelectTool = onSelectTool;
         _onExit = onExit;
 
-        _allItems = tools.Select(CreateItem).ToList();
+        foreach (ITool tool in tools)
+        {
+            _toolBrushes[tool.Id] = BuildFrozenToolBrushes(tool.AccentHex);
+        }
 
         InitializeComponent();
 
@@ -99,7 +167,7 @@ public partial class HubWindow : Window
             SettingsToggleButton.IsChecked = false;
             LauncherPanel.Visibility = Visibility.Visible;
             SettingsPanel.Visibility = Visibility.Collapsed;
-            FooterHintText.Text = "↑↓ Seç • Enter: Aç • Esc: Kapat";
+            FooterHintText.Text = "↑↓ Seç • Enter: Aç • ★ Sabitle • Esc: Kapat";
 
             SearchTextBox.Text = string.Empty;
             ApplyFilter(string.Empty);
@@ -155,6 +223,7 @@ public partial class HubWindow : Window
 
         _lastHiddenUtc = DateTime.UtcNow;
         Hide();
+        Hidden?.Invoke();
     }
 
     private void LaunchSelectedTool()
@@ -171,17 +240,210 @@ public partial class HubWindow : Window
     private void ApplyFilter(string query)
     {
         string trimmed = query.Trim();
-        List<HubToolItem> filtered = _allItems
-            .Where(item => item.Matches(trimmed))
-            .ToList();
+        bool isSearching = trimmed.Length > 0;
 
-        ToolsListBox.ItemsSource = filtered;
-        EmptySearchText.Visibility = filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var collapsedSet = new HashSet<string>(_settings.CollapsedCategories, StringComparer.OrdinalIgnoreCase);
+        var pinnedSet = new HashSet<string>(_settings.PinnedToolIds, StringComparer.OrdinalIgnoreCase);
 
-        if (filtered.Count > 0)
+        var entries = new List<HubListEntry>();
+
+        // 1. Pinned Favorites section (shown when not searching and at least 1 tool is pinned)
+        if (!isSearching && _settings.PinnedToolIds.Count > 0)
         {
-            ToolsListBox.SelectedIndex = 0;
+            var pinnedTools = new List<ITool>();
+            foreach (string pinnedId in _settings.PinnedToolIds)
+            {
+                ITool? found = _allTools.FirstOrDefault(t => string.Equals(t.Id, pinnedId, StringComparison.OrdinalIgnoreCase));
+                if (found is not null)
+                {
+                    pinnedTools.Add(found);
+                }
+            }
+
+            if (pinnedTools.Count > 0)
+            {
+                bool pinnedCollapsed = collapsedSet.Contains(PinnedCategoryKey);
+                entries.Add(new HubCategoryHeaderItem
+                {
+                    CategoryKey = PinnedCategoryKey,
+                    Title = "Sabitlenenler",
+                    Icon = "★",
+                    IsCollapsed = pinnedCollapsed,
+                    IsPinnedGroup = true
+                });
+
+                if (!pinnedCollapsed)
+                {
+                    foreach (ITool tool in pinnedTools)
+                    {
+                        entries.Add(CreateToolItem(tool, isPinned: true));
+                    }
+                }
+            }
         }
+
+        // 2. Categorized tools (temporarily unfolded during search without mutating saved collapse preferences)
+        foreach (ToolCategory category in CategoryOrder)
+        {
+            List<HubToolItem> matching = _allTools
+                .Where(t => t.Category == category)
+                .Select(t => CreateToolItem(t, isPinned: pinnedSet.Contains(t.Id)))
+                .Where(item => !isSearching || item.Matches(trimmed))
+                .ToList();
+
+            if (matching.Count == 0)
+            {
+                continue;
+            }
+
+            string key = category.GetStorageKey();
+            bool isCollapsed = !isSearching && collapsedSet.Contains(key);
+
+            entries.Add(new HubCategoryHeaderItem
+            {
+                CategoryKey = key,
+                Title = category.GetDisplayName(),
+                Icon = category.GetIcon(),
+                IsCollapsed = isCollapsed,
+                IsPinnedGroup = false
+            });
+
+            if (!isCollapsed)
+            {
+                entries.AddRange(matching);
+            }
+        }
+
+        ToolsListBox.ItemsSource = entries;
+
+        bool hasAnyMatch = entries.Count > 0;
+        EmptySearchText.Visibility = hasAnyMatch ? Visibility.Collapsed : Visibility.Visible;
+
+        // Restore previous tool selection if still visible, otherwise select the first visible tool card.
+        HubToolItem? firstTool = entries.OfType<HubToolItem>().FirstOrDefault();
+        HubToolItem? preserved = _lastSelectedToolId is not null
+            ? entries.OfType<HubToolItem>().FirstOrDefault(i => string.Equals(i.Tool.Id, _lastSelectedToolId, StringComparison.OrdinalIgnoreCase))
+            : null;
+
+        ToolsListBox.SelectedItem = preserved ?? firstTool;
+        UpdateFoldAllButtonVisual(entries, isSearching);
+    }
+
+    private void UpdateFoldAllButtonVisual(List<HubListEntry> entries, bool isSearching)
+    {
+        if (FoldAllButton is null)
+        {
+            return;
+        }
+
+        FoldAllButton.IsEnabled = !isSearching;
+        bool anyExpanded = entries.OfType<HubCategoryHeaderItem>().Any(h => !h.IsCollapsed);
+        FoldAllButton.Content = anyExpanded ? "⊟" : "⊞";
+        FoldAllButton.ToolTip = anyExpanded ? "Tüm kategorileri katla" : "Tüm kategorileri aç";
+    }
+
+    private void ToggleCategoryCollapse(string categoryKey)
+    {
+        if (string.IsNullOrWhiteSpace(categoryKey))
+        {
+            return;
+        }
+
+        // While searching, clicking a header clears search or ignores fold mutation so saved prefs stay intact.
+        if (!string.IsNullOrWhiteSpace(SearchTextBox.Text))
+        {
+            return;
+        }
+
+        int existingIndex = _settings.CollapsedCategories.FindIndex(k =>
+            string.Equals(k, categoryKey, StringComparison.OrdinalIgnoreCase));
+
+        if (existingIndex >= 0)
+        {
+            _settings.CollapsedCategories.RemoveAt(existingIndex);
+        }
+        else
+        {
+            _settings.CollapsedCategories.Add(categoryKey);
+        }
+
+        _settingsService.Save(_settings);
+        ApplyFilter(SearchTextBox.Text);
+    }
+
+    private void TogglePinTool(ITool tool)
+    {
+        int existingIdx = _settings.PinnedToolIds.FindIndex(id =>
+            string.Equals(id, tool.Id, StringComparison.OrdinalIgnoreCase));
+
+        if (existingIdx >= 0)
+        {
+            _settings.PinnedToolIds.RemoveAt(existingIdx);
+        }
+        else
+        {
+            _settings.PinnedToolIds.Add(tool.Id);
+            // Make sure Sabitlenenler is unfolded when the user pins their first tool!
+            _settings.CollapsedCategories.RemoveAll(k =>
+                string.Equals(k, PinnedCategoryKey, StringComparison.OrdinalIgnoreCase));
+        }
+
+        _lastSelectedToolId = tool.Id;
+        _settingsService.Save(_settings);
+        ApplyFilter(SearchTextBox.Text);
+    }
+
+    private HubToolItem CreateToolItem(ITool tool, bool isPinned)
+    {
+        (Brush bg, Brush border, Brush fg) = _toolBrushes[tool.Id];
+        return new HubToolItem
+        {
+            Tool = tool,
+            IconBackground = bg,
+            IconBorder = border,
+            IconForeground = fg,
+            IsPinned = isPinned
+        };
+    }
+
+    private static (Brush Bg, Brush Border, Brush Fg) BuildFrozenToolBrushes(string accentHex)
+    {
+        Color accent = ParseColorOrDefault(accentHex, Color.FromRgb(79, 140, 255));
+        var bg = new SolidColorBrush(Color.FromArgb(40, accent.R, accent.G, accent.B));
+        var border = new SolidColorBrush(Color.FromArgb(110, accent.R, accent.G, accent.B));
+        var fg = new SolidColorBrush(accent);
+        bg.Freeze();
+        border.Freeze();
+        fg.Freeze();
+        return (bg, border, fg);
+    }
+
+    private void MoveToolSelection(int delta)
+    {
+        List<HubToolItem> visibleTools = ToolsListBox.Items.OfType<HubToolItem>().ToList();
+        if (visibleTools.Count == 0)
+        {
+            return;
+        }
+
+        int currentIdx = ToolsListBox.SelectedItem is HubToolItem current
+            ? visibleTools.IndexOf(current)
+            : -1;
+
+        int nextIdx;
+        if (currentIdx < 0)
+        {
+            nextIdx = delta > 0 ? 0 : visibleTools.Count - 1;
+        }
+        else
+        {
+            nextIdx = (currentIdx + delta + visibleTools.Count) % visibleTools.Count;
+        }
+
+        HubToolItem target = visibleTools[nextIdx];
+        _lastSelectedToolId = target.Tool.Id;
+        ToolsListBox.SelectedItem = target;
+        ToolsListBox.ScrollIntoView(target);
     }
 
     private void SyncSettingsUi()
@@ -194,15 +456,15 @@ public partial class HubWindow : Window
     {
         Rect workArea = SystemParameters.WorkArea;
         double width = ActualWidth > 0 ? ActualWidth : Width;
-        double height = ActualHeight > 0 ? ActualHeight : Height;
+        double targetHeight = Math.Min(DefaultWindowHeight, Math.Max(340, workArea.Height - 24));
 
-        if (double.IsNaN(height) || height <= 0)
+        if (Math.Abs(Height - targetHeight) > 0.5)
         {
-            height = 260;
+            Height = targetHeight;
         }
 
         Left = workArea.Right - width;
-        Top = workArea.Bottom - height;
+        Top = workArea.Bottom - targetHeight;
     }
 
     private void PlayEntranceAnimation()
@@ -232,25 +494,6 @@ public partial class HubWindow : Window
         }
     }
 
-    private static HubToolItem CreateItem(ITool tool)
-    {
-        Color accent = ParseColorOrDefault(tool.AccentHex, Color.FromRgb(79, 140, 255));
-        var bg = new SolidColorBrush(Color.FromArgb(40, accent.R, accent.G, accent.B));
-        var border = new SolidColorBrush(Color.FromArgb(110, accent.R, accent.G, accent.B));
-        var fg = new SolidColorBrush(accent);
-        bg.Freeze();
-        border.Freeze();
-        fg.Freeze();
-
-        return new HubToolItem
-        {
-            Tool = tool,
-            IconBackground = bg,
-            IconBorder = border,
-            IconForeground = fg
-        };
-    }
-
     private static Color ParseColorOrDefault(string hex, Color fallback)
     {
         try
@@ -272,11 +515,81 @@ public partial class HubWindow : Window
         ApplyFilter(SearchTextBox.Text);
     }
 
+    private void FoldAllButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(SearchTextBox.Text))
+        {
+            return;
+        }
+
+        List<HubCategoryHeaderItem> headers = ToolsListBox.Items.OfType<HubCategoryHeaderItem>().ToList();
+        bool anyExpanded = headers.Any(h => !h.IsCollapsed);
+
+        _settings.CollapsedCategories.Clear();
+        if (anyExpanded)
+        {
+            foreach (HubCategoryHeaderItem header in headers)
+            {
+                _settings.CollapsedCategories.Add(header.CategoryKey);
+            }
+        }
+
+        _settingsService.Save(_settings);
+        ApplyFilter(string.Empty);
+    }
+
+    private void PinStarButton_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        // Stop ListBoxItem from changing selection / treating star click as card launch.
+        e.Handled = true;
+        if (sender is Button { Tag: HubToolItem item })
+        {
+            TogglePinTool(item.Tool);
+        }
+    }
+
+    private void PinStarButton_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+    }
+
+    private void PinStarButton_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+    }
+
+    private void TogglePinMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: HubToolItem item })
+        {
+            TogglePinTool(item.Tool);
+        }
+    }
+
     private void ToolsListBox_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        // Ignore clicks on ScrollBar/Thumb or empty list space so scrolling doesn't accidentally launch a tool.
-        if (FindAncestor<ListBoxItem>(e.OriginalSource as DependencyObject) is { DataContext: HubToolItem item })
+        // Ignore clicks on ScrollBar/Thumb, pin star button, or empty list space.
+        if (FindAncestor<Button>(e.OriginalSource as DependencyObject) is not null)
         {
+            return;
+        }
+
+        ListBoxItem? row = FindAncestor<ListBoxItem>(e.OriginalSource as DependencyObject);
+        if (row is null)
+        {
+            return;
+        }
+
+        if (row.DataContext is HubCategoryHeaderItem header)
+        {
+            e.Handled = true;
+            ToggleCategoryCollapse(header.CategoryKey);
+            return;
+        }
+
+        if (row.DataContext is HubToolItem item)
+        {
+            _lastSelectedToolId = item.Tool.Id;
             ToolsListBox.SelectedItem = item;
             LaunchSelectedTool();
         }
@@ -313,7 +626,7 @@ public partial class HubWindow : Window
         {
             SettingsPanel.Visibility = Visibility.Collapsed;
             LauncherPanel.Visibility = Visibility.Visible;
-            FooterHintText.Text = "↑↓ Seç • Enter: Aç • Esc: Kapat";
+            FooterHintText.Text = "↑↓ Seç • Enter: Aç • ★ Sabitle • Esc: Kapat";
             SearchTextBox.Focus();
         }
     }
@@ -368,18 +681,13 @@ public partial class HubWindow : Window
 
         switch (e.Key)
         {
-            case Key.Down when ToolsListBox.Items.Count > 0:
-                ToolsListBox.SelectedIndex = (ToolsListBox.SelectedIndex + 1) % ToolsListBox.Items.Count;
-                ToolsListBox.ScrollIntoView(ToolsListBox.SelectedItem);
+            case Key.Down:
+                MoveToolSelection(+1);
                 e.Handled = true;
                 break;
 
-            case Key.Up when ToolsListBox.Items.Count > 0:
-                int nextIndex = ToolsListBox.SelectedIndex <= 0
-                    ? ToolsListBox.Items.Count - 1
-                    : ToolsListBox.SelectedIndex - 1;
-                ToolsListBox.SelectedIndex = nextIndex;
-                ToolsListBox.ScrollIntoView(ToolsListBox.SelectedItem);
+            case Key.Up:
+                MoveToolSelection(-1);
                 e.Handled = true;
                 break;
 
@@ -406,4 +714,3 @@ public partial class HubWindow : Window
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hWnd);
 }
-

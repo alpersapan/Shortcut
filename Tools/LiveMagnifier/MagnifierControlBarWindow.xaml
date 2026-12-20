@@ -194,9 +194,39 @@
             <ToggleButton x:Name="FreezeToggle"
                           Style="{StaticResource BarToggleStyle}"
                           Content="❄ Dondur (Ctrl)"
-                          ToolTip="Merceği fareyi oynatmadan dondurmak için Ctrl'a dokunun veya Orta Tık yapın"
-                          Margin="0,0,7,0"
+                          ToolTip="Merceği fareyi oynatmadan dondurmak için Ctrl'a dokunun veya Orta Tık yapın (Ctrl+Tekerlek: Zoom)"
+                          Margin="0,0,6,0"
                           Click="FreezeToggle_Click" />
+
+            <!-- Center Pixel HEX Copy + Magnified Frame Copy -->
+            <Button x:Name="CopyHexButton"
+                    Style="{StaticResource BarBtnStyle}"
+                    ToolTip="Merkez pikselin HEX renk kodunu panoya kopyala"
+                    Margin="0,0,5,0"
+                    Click="CopyHexButton_Click">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border x:Name="CenterColorSwatch"
+                            Width="11"
+                            Height="11"
+                            CornerRadius="3"
+                            BorderBrush="#64748B"
+                            BorderThickness="1"
+                            Background="#38BDF8"
+                            Margin="0,0,5,0" />
+                    <TextBlock x:Name="CenterHexText"
+                               Text="#38BDF8"
+                               FontFamily="Cascadia Mono, Consolas"
+                               FontSize="10.5"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+
+            <Button x:Name="CopyImageButton"
+                    Style="{StaticResource BarBtnStyle}"
+                    Content="📷"
+                    ToolTip="Büyütülmüş mercek görüntüsünü panoya kopyala"
+                    Margin="0,0,7,0"
+                    Click="CopyImageButton_Click" />
 
             <!-- Close -->
             <Button Style="{StaticResource BarBtnStyle}"
