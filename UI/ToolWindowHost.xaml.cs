@@ -10,7 +10,6 @@ namespace Shortcut.UI;
 public partial class ToolWindowHost : Window, IToolHost
 {
     private readonly ITool _tool;
-    private HwndSource? _hwndSource;
     private bool _allowRealClose;
     private bool _hasBeenPositioned;
 
@@ -81,60 +80,18 @@ public partial class ToolWindowHost : Window, IToolHost
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        if (PresentationSource.FromVisual(this) is HwndSource source)
+        IntPtr hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd != IntPtr.Zero)
         {
-            _hwndSource = source;
-            _hwndSource.AddHook(WndProc);
+            EnableImmersiveDarkMode(hwnd);
         }
     }
 
-    protected override void OnClosed(EventArgs e)
+    private static void EnableImmersiveDarkMode(IntPtr hwnd)
     {
-        if (_hwndSource is not null)
-        {
-            _hwndSource.RemoveHook(WndProc);
-            _hwndSource = null;
-        }
-
-        base.OnClosed(e);
-    }
-
-    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
-    {
-        const int WmGetMinMaxInfo = 0x0024;
-        if (msg == WmGetMinMaxInfo)
-        {
-            ApplyWorkAreaMaxBounds(hwnd, lParam);
-            handled = true;
-        }
-
-        return IntPtr.Zero;
-    }
-
-    private static void ApplyWorkAreaMaxBounds(IntPtr hwnd, IntPtr lParam)
-    {
-        const uint MonitorDefaultToNearest = 0x00000002;
-        IntPtr monitor = MonitorFromWindow(hwnd, MonitorDefaultToNearest);
-        if (monitor == IntPtr.Zero)
-        {
-            return;
-        }
-
-        var monitorInfo = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
-        if (!GetMonitorInfo(monitor, ref monitorInfo))
-        {
-            return;
-        }
-
-        RECT work = monitorInfo.rcWork;
-        RECT bounds = monitorInfo.rcMonitor;
-
-        MINMAXINFO mmi = Marshal.PtrToStructure<MINMAXINFO>(lParam);
-        mmi.ptMaxPosition.x = Math.Abs(work.Left - bounds.Left);
-        mmi.ptMaxPosition.y = Math.Abs(work.Top - bounds.Top);
-        mmi.ptMaxSize.x = Math.Abs(work.Right - work.Left);
-        mmi.ptMaxSize.y = Math.Abs(work.Bottom - work.Top);
-        Marshal.StructureToPtr(mmi, lParam, true);
+        const int DwmwaUseImmersiveDarkMode = 20;
+        int dark = 1;
+        _ = DwmSetWindowAttribute(hwnd, DwmwaUseImmersiveDarkMode, ref dark, sizeof(int));
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -207,23 +164,113 @@ public partial class ToolWindowHost : Window, IToolHost
         }
     }
 
-    private void Window_StateChanged(object sender, EventArgs e)
+    private void Window_StateChanged(object sender, EventArgs e) => UpdateWindowFrameForState();
+
+    private void Window_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (WindowState == WindowState.Maximized)
         {
-            RootFrameBorder.Padding = new Thickness(0);
+            UpdateWindowFrameForState();
+        }
+    }
+
+    private void Window_LocationChanged(object sender, EventArgs e)
+    {
+        if (WindowState == WindowState.Maximized)
+        {
+            UpdateWindowFrameForState();
+        }
+    }
+
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        if (WindowState == WindowState.Maximized)
+        {
+            UpdateWindowFrameForState();
+        }
+    }
+
+    private void UpdateWindowFrameForState()
+    {
+        if (WindowState == WindowState.Maximized)
+        {
+            Thickness pad = ComputeMaximizedOverhangPadding();
+            if (!AreThicknessesEqual(RootFrameBorder.Padding, pad))
+            {
+                RootFrameBorder.Padding = pad;
+            }
+
             RootFrameBorder.BorderThickness = new Thickness(0);
             MaximizeButton.Content = "❐";
             MaximizeButton.ToolTip = "Önceki Boyut";
         }
         else
         {
-            RootFrameBorder.Padding = new Thickness(0);
+            var zero = new Thickness(0);
+            if (!AreThicknessesEqual(RootFrameBorder.Padding, zero))
+            {
+                RootFrameBorder.Padding = zero;
+            }
+
             RootFrameBorder.BorderThickness = new Thickness(1);
             MaximizeButton.Content = "□";
             MaximizeButton.ToolTip = "Ekranı Kapla";
         }
     }
+
+    private Thickness ComputeMaximizedOverhangPadding()
+    {
+        IntPtr hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero || !GetWindowRect(hwnd, out RECT winRect))
+        {
+            return SystemParameters.WindowResizeBorderThickness;
+        }
+
+        const uint MonitorDefaultToNearest = 0x00000002;
+        IntPtr monitor = MonitorFromWindow(hwnd, MonitorDefaultToNearest);
+        if (monitor == IntPtr.Zero)
+        {
+            return SystemParameters.WindowResizeBorderThickness;
+        }
+
+        var monitorInfo = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+        if (!GetMonitorInfo(monitor, ref monitorInfo))
+        {
+            return SystemParameters.WindowResizeBorderThickness;
+        }
+
+        RECT work = monitorInfo.rcWork;
+        double leftPx = Math.Max(0, work.Left - winRect.Left);
+        double topPx = Math.Max(0, work.Top - winRect.Top);
+        double rightPx = Math.Max(0, winRect.Right - work.Right);
+        double bottomPx = Math.Max(0, winRect.Bottom - work.Bottom);
+
+        double scaleX = 1.0;
+        double scaleY = 1.0;
+        PresentationSource? source = PresentationSource.FromVisual(this);
+        if (source?.CompositionTarget is not null)
+        {
+            scaleX = source.CompositionTarget.TransformToDevice.M11;
+            scaleY = source.CompositionTarget.TransformToDevice.M22;
+        }
+
+        if (scaleX <= 0) scaleX = 1.0;
+        if (scaleY <= 0) scaleY = 1.0;
+
+        // Clamp to a sane range so transient minimize/restore transitions never distort layout.
+        double leftDip = Math.Clamp(leftPx / scaleX, 0, 24);
+        double topDip = Math.Clamp(topPx / scaleY, 0, 24);
+        double rightDip = Math.Clamp(rightPx / scaleX, 0, 24);
+        double bottomDip = Math.Clamp(bottomPx / scaleY, 0, 24);
+        return new Thickness(leftDip, topDip, rightDip, bottomDip);
+    }
+
+    private static bool AreThicknessesEqual(Thickness a, Thickness b) =>
+        Math.Abs(a.Left - b.Left) < 0.25 &&
+        Math.Abs(a.Top - b.Top) < 0.25 &&
+        Math.Abs(a.Right - b.Right) < 0.25 &&
+        Math.Abs(a.Bottom - b.Bottom) < 0.25;
 
     private void MinimizeButton_Click(object sender, RoutedEventArgs e) =>
         WindowState = WindowState.Minimized;
@@ -239,27 +286,16 @@ public partial class ToolWindowHost : Window, IToolHost
     private static extern bool SetForegroundWindow(IntPtr hWnd);
 
     [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+    [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
 
     [DllImport("user32.dll", CharSet = CharSet.Auto)]
     private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct POINT
-    {
-        public int x;
-        public int y;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MINMAXINFO
-    {
-        public POINT ptReserved;
-        public POINT ptMaxSize;
-        public POINT ptMaxPosition;
-        public POINT ptMinTrackSize;
-        public POINT ptMaxTrackSize;
-    }
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct RECT

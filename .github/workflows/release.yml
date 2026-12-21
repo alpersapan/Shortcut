@@ -35,8 +35,8 @@ jobs:
           $cleanVer = $tag -replace '^[vV]', ''
           $coreVer = ($cleanVer -split '[-+]')[0]
           if ($coreVer -notmatch '^\d+\.\d+\.\d+(\.\d+)?$') {
-            $coreVer = '0.2.1'
-            $cleanVer = '0.2.1'
+            $coreVer = '0.2.2'
+            $cleanVer = '0.2.2'
           }
           $fileVer = if ($coreVer -match '^\d+\.\d+\.\d+$') { "$coreVer.0" } else { $coreVer }
           Write-Host "Publishing Shortcut Version=$cleanVer FileVersion=$fileVer"
