@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -47,6 +48,7 @@ public sealed class TextExpanderEngine : IDisposable
 
     private IntPtr _hookHandle;
     private IntPtr _lastForegroundHwnd;
+    private bool _isForegroundExcluded;
     private bool _isExpanding;
     private bool _disposed;
 
@@ -63,6 +65,8 @@ public sealed class TextExpanderEngine : IDisposable
 
         SyncHookState();
     }
+
+    public void InvalidateForegroundCache() => _lastForegroundHwnd = IntPtr.Zero;
 
     public void ClearBuffer() => _buffer.Clear();
 
@@ -125,6 +129,12 @@ public sealed class TextExpanderEngine : IDisposable
         {
             _lastForegroundHwnd = fgHwnd;
             _buffer.Clear();
+            _isForegroundExcluded = IsWindowProcessExcluded(fgHwnd);
+        }
+
+        if (_isForegroundExcluded)
+        {
+            return false;
         }
 
         // Ignore pure modifier presses
@@ -214,6 +224,30 @@ public sealed class TextExpanderEngine : IDisposable
         }
 
         return false;
+    }
+
+    private bool IsWindowProcessExcluded(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero || _settings.TextExpander.ExcludedProcesses.Count == 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            GetWindowThreadProcessId(hwnd, out uint pid);
+            if (pid == 0 || pid == (uint)Environment.ProcessId)
+            {
+                return false;
+            }
+
+            using Process proc = Process.GetProcessById((int)pid);
+            return _settings.TextExpander.IsProcessExcluded(proc.ProcessName);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private void ScheduleExpansion(TextSnippet snippet, int backspaces)

@@ -332,6 +332,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="30" />
         </Grid.RowDefinitions>
@@ -362,9 +363,17 @@
                             ToolTip="HTML kodunu panoya kopyala"
                             Click="CopyHtmlButton_Click" />
                     <Button Style="{StaticResource ToolbarButtonStyle}"
+                            Content="→ Fark"
+                            ToolTip="Bu HTML kodunu Metin Karşılaştırma aracına gönder"
+                            Click="SendToDiffButton_Click" />
+                    <Button Style="{StaticResource ToolbarButtonStyle}"
                             Content="Aç"
                             ToolTip="Bilgisayardan HTML dosyası aç (veya sürükleyip bırak)"
                             Click="OpenFileButton_Click" />
+                    <Button Style="{StaticResource ToolbarButtonStyle}"
+                            Content="🌐 URL"
+                            ToolTip="Web adresinden (http/https) HTML getir (Ctrl+L)"
+                            Click="OpenUrlButton_Click" />
                     <Button Style="{StaticResource ToolbarButtonStyle}"
                             Content="Kaydet"
                             ToolTip="HTML dosyasını kaydet (Ctrl+S)"
@@ -408,9 +417,16 @@
             </Grid>
         </Border>
 
+        <!-- URL Fetch Bar -->
+        <ui:UrlFetchBar x:Name="UrlBar"
+                        Grid.Row="1"
+                        ViewerKind="Html"
+                        ContentFetched="UrlBar_ContentFetched"
+                        Closed="UrlBar_Closed" />
+
         <!-- Non-Fatal Warning Banner (clickable to jump to warning line) -->
         <Border x:Name="WarningBanner"
-                Grid.Row="1"
+                Grid.Row="2"
                 Visibility="Collapsed"
                 Background="#3B2B14"
                 BorderBrush="#92400E"
@@ -441,7 +457,7 @@
         </Border>
 
         <!-- Main Split Workspace -->
-        <Grid x:Name="WorkspaceGrid" Grid.Row="2" Margin="10,10,10,8">
+        <Grid x:Name="WorkspaceGrid" Grid.Row="3" Margin="10,10,10,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="EditorColumn" Width="*" MinWidth="180" />
                 <ColumnDefinition x:Name="SplitterColumn" Width="10" />
@@ -751,7 +767,7 @@
         </Grid>
 
         <!-- Bottom Status Bar -->
-        <Border Grid.Row="3"
+        <Border Grid.Row="4"
                 Background="#181C25"
                 BorderBrush="{StaticResource PanelBorderBrush}"
                 BorderThickness="0,1,0,0"

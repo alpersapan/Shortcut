@@ -44,7 +44,7 @@ public partial class ChordHintWindow : Window
             {
                 Orientation = Orientation.Horizontal,
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 10, 0)
+                Margin = new Thickness(0, 2, 12, 2)
             };
 
             var keyBadge = new Border
@@ -78,6 +78,9 @@ public partial class ChordHintWindow : Window
             OptionsPanel.Children.Add(itemPanel);
         }
 
+        Rect workArea = SystemParameters.WorkArea;
+        MaxWidth = Math.Max(420, workArea.Width - 24);
+
         if (!IsVisible)
         {
             Show();
@@ -108,8 +111,8 @@ public partial class ChordHintWindow : Window
     private void PositionBottomRight()
     {
         Rect workArea = SystemParameters.WorkArea;
-        Left = workArea.Right - ActualWidth;
-        Top = workArea.Bottom - ActualHeight;
+        Left = Math.Max(workArea.Left, workArea.Right - ActualWidth);
+        Top = Math.Max(workArea.Top, workArea.Bottom - ActualHeight);
     }
 }
 

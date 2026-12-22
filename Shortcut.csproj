@@ -9,10 +9,11 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>Shortcut</AssemblyName>
     <RootNamespace>Shortcut</RootNamespace>
-    <Version>0.2.2</Version>
+    <Version>0.2.3</Version>
     <Product>Shortcut</Product>
     <Description>Modüler Windows mini araç takımı</Description>
     <ApplicationIcon>Assets\shortcut.ico</ApplicationIcon>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Tests\**</DefaultItemExcludes>
     <!-- WPF mixed-mode assembly (DirectWriteForwarder.dll) requires IncludeAllContentForSelfExtract in single-file publish -->
     <NoWarn>$(NoWarn);NETSDK1244</NoWarn>
   </PropertyGroup>

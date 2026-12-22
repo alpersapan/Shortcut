@@ -20,6 +20,46 @@ public static class StartupManager
         }
     }
 
+    /// <summary>
+    /// If Windows startup is already enabled, updates the HKCU Run path when the executable
+    /// was moved/copied to a different folder (e.g. from Downloads to Program Files).
+    /// </summary>
+    public static void RefreshPathIfEnabled()
+    {
+        try
+        {
+            string? exePath = Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(exePath))
+            {
+                return;
+            }
+
+            // Skip developer host builds under bin\Debug or bin\Release
+            string fullUpper = System.IO.Path.GetFullPath(exePath).ToUpperInvariant();
+            if (fullUpper.Contains(@"\BIN\DEBUG\", StringComparison.Ordinal) ||
+                fullUpper.Contains(@"\BIN\RELEASE\", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true);
+            if (key?.GetValue(AppValueName) is not string existing || string.IsNullOrWhiteSpace(existing))
+            {
+                return;
+            }
+
+            string desired = $"\"{exePath}\"";
+            if (!string.Equals(existing.Trim(), desired, StringComparison.OrdinalIgnoreCase))
+            {
+                key.SetValue(AppValueName, desired);
+            }
+        }
+        catch
+        {
+            // Ignore registry access issues on startup.
+        }
+    }
+
     public static bool SetEnabled(bool enabled)
     {
         try

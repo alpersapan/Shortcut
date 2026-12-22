@@ -31,18 +31,18 @@ Arka planda sistem tepsisinde (System Tray) sessizce çalışır; global kısayo
 * **Formatla** (`Ctrl + Shift + F`), **Sıkıştır (Minify)**, **Element & Öznitelik Sırala (`A→Z`)**, **Kaçışlı XML Çöz (`Unescape`)**, **Kaydet (`Ctrl + S`)**, **Satır Numaraları**, **Satır Kaydırma (`Word Wrap`)** ve hataya tıklayıp doğrudan hatalı satıra zıplama desteği.
 * Sürüklenebilir **Bölünmüş / Metin / Ağaç** görünüm modları, sözdizimi renklendirmeli etkileşimli XML ağacı ve satır/sütun numaralı doğrulama hataları.
 * **Canlı Metin & XPath Sorgulama (`Ctrl + F`):** Normal metin aramasının yanı sıra `/` ile başlayan XPath ifadeleri (`//Item[@code='B2']`, `count(//Item)` vb.) doğrudan ağaç üzerinde test edilebilir.
-* **Dönüştürücüler:** Tek tıkla **`→ JSON`**, **`→ C#`** (`[XmlRoot]` / `[XmlAttribute]` / `[XmlElement]` öznitelikli C# `class` sınıfları) ve **`→ CSV`** kopyalama.
+* **Dönüştürücüler:** Tek tıkla **`→ JSON`**, **`→ C#`** (`[XmlRoot]` / `[XmlAttribute]` / `[XmlElement]` öznitelikli C# `class` sınıfları) ve **`→ CSV`** kopyalama; dosya sürükle-bırak ve **`🌐 URL` (`Ctrl + L`)** ile web/API adresinden doğrudan XML çekme.
 * Herhangi bir düğüme sağ tıklayarak **Değeri Kopyala**, **XPath Kopyala** veya **Alt XML'i Kopyala**; `.xml`, `.config`, `.xaml`, `.csproj`, `.svg` sürükle-bırak desteği.
 
 #### 4. HTML Görüntüleyici (`Ctrl + Alt + F + H`)
-* **Sol Panel (HTML Kodu):** Satır numaraları, **Satır Kaydırma (`Word Wrap`)**, **Kaydet (`Ctrl + S`)**, uyarıya tıklayıp ilgili satıra gitme ve sürükle-bırak desteği. Satır içi (`<a>`, `<strong>`, `<span>`) etiketleri koruyan, `<style>` (CSS) ve `<script>` (JS) bloklarını da düzenli biçimlendiren **Formatla** (`Ctrl + Shift + F`) ve boşluk korumalı **Sıkıştır** araçları.
+* **Sol Panel (HTML Kodu):** Satır numaraları, **Satır Kaydırma (`Word Wrap`)**, **Kaydet (`Ctrl + S`)**, **`🌐 URL` (`Ctrl + L`)** ile doğrudan web sayfası HTML kaynağını çekme, uyarıya tıklayıp ilgili satıra gitme ve sürükle-bırak desteği. Satır içi (`<a>`, `<strong>`, `<span>`) etiketleri koruyan, `<style>` (CSS) ve `<script>` (JS) bloklarını da düzenli biçimlendiren **Formatla** (`Ctrl + Shift + F`) ve boşluk korumalı **Sıkıştır** araçları.
 * **Sağ Panel (Canlı Tarayıcı Önizleme):** Microsoft Edge **WebView2 (Chromium)** motoru ile HTML/CSS/SVG çıktısını tarayıcıda göründüğü gibi canlı gösterir; responsive genişlik ön ayarları (**`%100` / `768` / `375`**), **`📷` Önizleme Görselini PNG Olarak Kopyala**, sağ tık → **İncele (DevTools)** ve tek tıkla **Tarayıcıda Aç** desteklidir.
 * İstenirse sağ paneldeki **DOM** sekmesine geçilerek etiket ağacı, arama (`Ctrl + F`) ve **CSS Seçici** kopyalama kullanılabilir.
 
 #### 5. JSON Görüntüleyici (`Ctrl + Alt + F + J`)
 * Türkçe karakterleri kaçış dizisine (`\u...`) çevirmeden okunaklı **Formatla** (`Ctrl + Shift + F`), **Sıkıştır (Minify)**, **Anahtarları Sırala (`A→Z`)**, **Kaçışlı JSON Çöz (`Unescape`)**, **Kaydet (`Ctrl + S`)**, **Satır Numaraları**, **Satır Kaydırma (`Word Wrap`)** ve hataya tıklayıp hatalı satıra gitme desteği.
 * **Dönüştürücüler:** Tek tıkla **`→ XML`**, **`→ C#`** (`[JsonPropertyName]` öznitelikli C# `class` sınıfları) ve nesne dizilerinden **`→ CSV`** kopyalama.
-* Sürüklenebilir **Bölünmüş / Metin / Ağaç** görünüm modları, tür bazlı renklendirilmiş ağaç (`string`, `number`, `boolean`, `null`, nesne/dizi), ağaç içi anlık arama (`Ctrl + F`), sağ tıkla **Değeri Kopyala**, **JSONPath Kopyala** (`$.items[1].price`) veya **Alt JSON'u Kopyala**, `.json` sürükle-bırak.
+* Sürüklenebilir **Bölünmüş / Metin / Ağaç** görünüm modları, tür bazlı renklendirilmiş ağaç (`string`, `number`, `boolean`, `null`, nesne/dizi), ağaç içi anlık arama (`Ctrl + F`), sağ tıkla **Değeri Kopyala**, **JSONPath Kopyala** (`$.items[1].price`) veya **Alt JSON'u Kopyala**, `.json` sürükle-bırak ve **`🌐 URL` (`Ctrl + L`)** ile API uçlarından doğrudan JSON yükleme.
 
 #### 6. Metin Karşılaştırma (`Ctrl + Alt + F + D`)
 * İki metin, kod, JSON veya XML içeriğini **Yan Yana** veya **Birleşik (Unified)** görünümde renkli ve satır içi değişiklik vurgusuyla karşılaştırır.
@@ -62,7 +62,7 @@ Arka planda sistem tepsisinde (System Tray) sessizce çalışır; global kısayo
 
 #### 9. Ekran Alıntısı (`Ctrl + Alt + S`)
 * **Hızlı Yakalama:** **`Ctrl + Alt + S`** kısayoluna basıldığında doğrudan **Bölge Seç** ekranı açılır ve seçtiğin alan stüdyoda anında düzenlemeye hazır gelir. Ayrıca stüdyo içinden **Bölge Seç (`N`)**, **Tam Ekran**, **3 sn Gecikmeli** veya `Ctrl + V` / sürükle-bırak ile mevcut görseli açabilirsin.
-* **Çizim, Taşıma & Sansür (`Ctrl + Z` / `Ctrl + Y` geri/ileri alma destekli):** Hassas bilgileri tek sürüklemeyle gizleyen **Piksel Sansür**, **Ok**, **Kutu**, **Fosforlu Vurgu**, otomatik artan **Numaralı Adım Rozetleri (`① ② ③`)**, **Metin Etiketi**, **✂ Kırp** ve eklenen tüm şekil/metinleri sonradan sürükleyip yeniden konumlandıran **`✥ Taşı` (`V`)** modu *(metne çift tıkla düzenle, ok tuşlarıyla ince kaydır, `Delete` ile sil)*.
+* **Çizim, Taşıma & Sansür (`Ctrl + Z` / `Ctrl + Y` geri/ileri alma destekli):** Hassas bilgileri tek sürüklemeyle gizleyen **Piksel Sansür**, **Ok**, **Kutu**, **Fosforlu Vurgu**, otomatik artan **Numaralı Adım Rozetleri (`① ② ③`)**, **Metin Etiketi**, **✂ Kırp** ve eklenen tüm şekil/metinleri sonradan sürükleyip yeniden konumlandıran, boyutlandıran ve rengini değiştiren **`✥ Taşı` (`V`)** modu *(metne çift tıkla düzenle, ok tuşlarıyla ince kaydır, `Delete` ile sil)*. Ayrıca tuval üzerinde **`Ctrl + Tekerlek`** ile yakınlaştırma desteklidir.
 * **📌 Ekrana Sabitle (Pin to Screen):** Alıntıyı her zaman üstte duran çerçevesiz, tekerlekle yakınlaştırılabilir ve saydamlığı ayarlanabilir bir referans kartı olarak ekrana sabitleyin.
 * **✨ Sunum Çerçevesi (Beautify):** 5 tema seçeneğiyle tek tıkla yuvarlatılmış köşeler, yumuşak gölge ve degrade arka plan ekleyin.
 * **Dışa Aktarım:** **PNG / JPG (kalite ayarlı) / çoklu boyutlu ICO / BMP**, ölçek küçültme (`%75 / %50 / %25`), **Görseli Kopyala (`Ctrl + C`)**, **Kaydet (`Ctrl + S`)** ve **Base64 Data URI Kopyala**.
@@ -81,11 +81,12 @@ Arka planda sistem tepsisinde (System Tray) sessizce çalışır; global kısayo
 #### 12. Kısa Kod Genişletici (`Ctrl + Alt + E`)
 * Hangi uygulamada olursanız olun (WhatsApp, mail, tarayıcı, Word, IDE) kendi tanımladığınız kısa kodları (`;mail`, `;iban`, `;slm`, `;tarih`, `;pw`...) otomatik uzun metne dönüştürür; **Türkçe Q / F klavye** tam uyumludur.
 * **Dinamik Değişkenler:** **`{tarih}`**, **`{saat}`**, **`{pano}`** (panodaki metni şablona yerleştirir), **`{imlec}`** (yapıştırdıktan sonra imleci tam belirttiğiniz noktaya geri çeker) ve **`{sifre}`** (kriptografik şifre üretir).
-* **Boşluk / Tab sonrası** veya **Anında** tetikleme seçimi, tek tık **Duraklat**, canlı **Hızlı Deneme Kutusu**, JSON içe/dışa aktarma; mevcut panonuzu korur ve Windows `Win + V` geçmişini kirletmez (yazılanlar diske loglanmaz).
+* **Boşluk / Tab sonrası** veya **Anında** tetikleme seçimi, tek tık **Duraklat**, canlı **Hızlı Deneme Kutusu**, **Hariç Tutulan Uygulamalar** (terminal, uzak masaüstü vb. programlarda otomatik devre dışı bırakma), JSON içe/dışa aktarma; mevcut panonuzu korur ve Windows `Win + V` geçmişini kirletmez (yazılanlar diske loglanmaz).
 
 #### 13. Metin Aracı (`Ctrl + Alt + T`)
 * **Türkçe (`tr-TR`) Uyumlu Harf & Yazım Dönüşümleri:** `BÜYÜK HARF` (`istanbul` → `İSTANBUL`), `küçük harf` (`IĞDIR` → `ığdır`), `Baş Harfler`, `Cümle düzeni`, `camelCase`, `PascalCase`, `snake_case`, `kebab-case`.
 * **Satır & Temizlik İşlemleri:** Tekrar eden satırları sil (**Tekilleştir**), **Boş Satır Sil**, **Kenar Kırp (Trim)**, **Fazla Boşluk Sil**, **A→Z / Z→A Sırala**, **Ters Çevir**, **Satır No Ekle** ve **Bul & Değiştir** (büyük/küçük harf ve Regex destekli).
+* Tüm **XML**, **HTML**, **JSON**, **Metin Karşılaştırma** ve **Metin Aracı** editörlerinde **`Ctrl + Tekerlek`** ile yazı boyutunu yakınlaştırıp uzaklaştırabilir, görüntüleyicilerden tek tıkla **`→ Fark`** butonuyla içeriği doğrudan **Metin Karşılaştırma** aracına gönderebilirsiniz.
 * **Liste ↔ SQL & Format Dönüştürücü:** Alt alta yapıştırılan listeleri tek tıkla **`SQL IN ('a','b')`** (tırnak kaçışlı), **`SQL IN (1,2)`**, virgül/noktalı virgül/dikey çizgi birleştirme, **`JSON Dizisi`** ve tersi yönde **`Satırlara Böl`** işlemlerine dönüştürür.
 * Satır numaralı editör, **Satır Kaydırma (`Word Wrap`)**, seçili alana uygulama, **`Ctrl + Z` / `Ctrl + Y`** geri/ileri alma geçmişi, canlı karakter/kelime/satır sayacı ve **`Ctrl + Enter`** ile kopyalayıp kapatma.
 
@@ -169,6 +170,10 @@ shortcut/
 │   ├── SettingsService.cs           # JSON tabanlı ayar kalıcılığı (%AppData%)
 │   ├── StartupManager.cs            # HKCU Run anahtarı ile Windows başlangıç yönetimi
 │   ├── UpdateService.cs             # GitHub Releases sürüm kontrolü, doğrulamalı indirme ve kendini güncelleme
+│   ├── UrlContentFetcher.cs         # Görüntüleyiciler için güvenli HTTP/HTTPS içerik çekme, geçmiş ve HTML <base>
+│   ├── SafeFileLoader.cs            # Büyük dosya (10 MB) korumalı güvenli metin okuma yardımcısı
+│   ├── CrashLogger.cs               # Yerel dönen hata günlüğü (%LocalAppData%\Shortcut\logs)
+│   ├── ToolBridge.cs                # Araçlar arası hızlı içerik aktarım köprüsü (→ Fark)
 │   └── ClipboardHelper.cs           # Kilit çakışmalarına karşı yeniden denemeli pano yardımcısı
 ├── Tools/
 │   ├── PasswordGenerator/           # Kriptografik şifre üretici aracı ve görünümü
@@ -186,12 +191,16 @@ shortcut/
 ├── UI/
 │   ├── HubWindow.xaml(.cs)          # Sağ altta açılan kategorili Shortcut Hub & hızlı ayarlar
 │   ├── LineNumberGutter.cs          # Word Wrap uyumlu hafif satır numarası şeridi ve satıra gitme yardımcısı
+│   ├── UrlFetchBar.xaml(.cs)        # XML / HTML / JSON görüntüleyicileri için ortak adres çubuğu bileşeni
 │   ├── ToolWindowHost.xaml(.cs)     # Ekran ortasında açılan boyutlandırılabilir özel koyu pencere
 │   ├── PopupHostWindow.xaml(.cs)    # Sağ alt köşe mini pano taşıyıcısı (TrayPopup araçları için)
 │   ├── ChordHintWindow.xaml(.cs)    # Odağı çalmayan iki aşamalı kısayol ipucu çubuğu
 │   ├── TrayIconManager.cs           # System Tray ikonu, bağlam menüsü ve Windows bildirimleri
 │   └── AppIconProvider.cs           # Gömülü shortcut.ico kaynağını WPF ve WinForms'a sunar
 ├── App.xaml(.cs)                    # Tek örnek (Mutex) kontrolü, kayıtlar ve yaşam döngüsü
+├── Tests/
+│   └── Shortcut.Tests/              # xUnit birim, güvenlik ve WPF UI duman testleri
+├── LICENSE                          # MIT Lisansı
 ├── Shortcut.csproj
 └── Shortcut.sln
 ```
@@ -255,5 +264,5 @@ Kayıt sonrasında araç otomatik olarak **Shortcut Hub** listesine, arama sonu�
 
 ### Lisans
 
-Bu proje kişisel kullanım ve açık kaynak paylaşım için geliştirilmiştir. İhtiyacınıza göre MIT veya tercih ettiğiniz bir lisans dosyası (`LICENSE`) ekleyebilirsiniz.
+Bu proje [MIT Lisansı](LICENSE) altında açık kaynak olarak lisanslanmıştır.
 

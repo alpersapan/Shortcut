@@ -26,6 +26,12 @@ jobs:
         with:
           dotnet-version: "11.0.x"
 
+      - name: Restore & Test
+        shell: pwsh
+        run: |
+          dotnet restore Shortcut.sln
+          dotnet test Shortcut.sln -c Release --no-restore -m:1
+
       - name: Publish single-file Shortcut.exe (win-x64)
         shell: pwsh
         env:
@@ -35,8 +41,8 @@ jobs:
           $cleanVer = $tag -replace '^[vV]', ''
           $coreVer = ($cleanVer -split '[-+]')[0]
           if ($coreVer -notmatch '^\d+\.\d+\.\d+(\.\d+)?$') {
-            $coreVer = '0.2.2'
-            $cleanVer = '0.2.2'
+            $coreVer = '0.2.3'
+            $cleanVer = '0.2.3'
           }
           $fileVer = if ($coreVer -match '^\d+\.\d+\.\d+$') { "$coreVer.0" } else { $coreVer }
           Write-Host "Publishing Shortcut Version=$cleanVer FileVersion=$fileVer"
@@ -56,9 +62,16 @@ jobs:
             -p:DebugSymbols=false `
             -o publish/win-x64
 
-      - name: Create ZIP archive
+      - name: Create ZIP archive & SHA-256 checksum
         shell: pwsh
-        run: Compress-Archive -Path publish/win-x64/Shortcut.exe -DestinationPath publish/Shortcut-win-x64.zip -Force
+        run: |
+          Compress-Archive -Path publish/win-x64/Shortcut.exe -DestinationPath publish/Shortcut-win-x64.zip -Force
+          $exeHash = (Get-FileHash publish/win-x64/Shortcut.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $zipHash = (Get-FileHash publish/Shortcut-win-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          @(
+            "$exeHash  Shortcut.exe",
+            "$zipHash  Shortcut-win-x64.zip"
+          ) | Set-Content -Path publish/Shortcut-win-x64.sha256 -Encoding UTF8
 
       - name: Create or Update GitHub Release
         shell: pwsh
@@ -71,11 +84,13 @@ jobs:
             gh release upload "$env:TAG_NAME" `
               publish/win-x64/Shortcut.exe `
               publish/Shortcut-win-x64.zip `
+              publish/Shortcut-win-x64.sha256 `
               --clobber
           } else {
             gh release create "$env:TAG_NAME" `
               publish/win-x64/Shortcut.exe `
               publish/Shortcut-win-x64.zip `
+              publish/Shortcut-win-x64.sha256 `
               --title "Shortcut $env:TAG_NAME" `
               --generate-notes
           }

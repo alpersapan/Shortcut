@@ -107,6 +107,24 @@ public partial class TextExpanderView : UserControl
         MasterStatusText.Text = enabled ? "Genişletici Aktif" : "Duraklatıldı";
         MasterStatusText.Foreground = new SolidColorBrush(
             enabled ? Color.FromRgb(103, 232, 249) : Color.FromRgb(156, 163, 175));
+
+        _suppressFieldEvents = true;
+        try
+        {
+            string excludedCsv = string.Join(", ", _settings.TextExpander.ExcludedProcesses);
+            if (!string.Equals(ExcludedAppsTextBox.Text, excludedCsv, StringComparison.Ordinal))
+            {
+                ExcludedAppsTextBox.Text = excludedCsv;
+            }
+
+            ExcludedAppsPlaceholder.Visibility = string.IsNullOrEmpty(ExcludedAppsTextBox.Text)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+        finally
+        {
+            _suppressFieldEvents = false;
+        }
     }
 
     private void RefreshList(bool preserveSelection, bool reloadEditor = true)
@@ -388,7 +406,7 @@ public partial class TextExpanderView : UserControl
         {
             try
             {
-                string json = File.ReadAllText(dialog.FileName);
+                string json = SafeFileLoader.ReadTextSafe(dialog.FileName);
                 List<TextSnippet>? imported = JsonSerializer.Deserialize<List<TextSnippet>>(json, ExportJsonOptions);
                 if (imported is null || imported.Count == 0)
                 {
@@ -431,6 +449,27 @@ public partial class TextExpanderView : UserControl
     }
 
     private void EditorBox_LostFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        _engine.IsSuppressedByEditor = false;
+    }
+
+    private void ExcludedAppsTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        ExcludedAppsPlaceholder.Visibility = string.IsNullOrEmpty(ExcludedAppsTextBox.Text)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        if (_suppressFieldEvents)
+        {
+            return;
+        }
+
+        _settings.TextExpander.ExcludedProcesses = TextExpanderSettings.ParseExcludedProcesses(ExcludedAppsTextBox.Text);
+        _engine.InvalidateForegroundCache();
+        _settingsService.Save(_settings);
+    }
+
+    private void ExcludedAppsTextBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
         _engine.IsSuppressedByEditor = false;
     }

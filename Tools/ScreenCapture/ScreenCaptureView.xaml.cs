@@ -16,6 +16,7 @@ public partial class ScreenCaptureView : UserControl
     private abstract record StudioAction;
     private sealed record AddAnnotationAction(CaptureAnnotation Annotation) : StudioAction;
     private sealed record MoveAnnotationAction(int Index, Drawing.PointF OldStart, Drawing.PointF OldEnd, Drawing.PointF NewStart, Drawing.PointF NewEnd) : StudioAction;
+    private sealed record ChangeColorAnnotationAction(int Index, Drawing.Color OldColor, Drawing.Color NewColor) : StudioAction;
     private sealed record DeleteAnnotationAction(int Index, CaptureAnnotation Annotation) : StudioAction;
     private sealed record EditTextAnnotationAction(int Index, string OldText, string NewText) : StudioAction;
     private sealed record ClearAnnotationsAction(List<CaptureAnnotation> Removed) : StudioAction;
@@ -50,9 +51,11 @@ public partial class ScreenCaptureView : UserControl
     private BitmapSource? _exportPreview;
 
     private int _scalePercent = 100;
+    private double _canvasZoom = 1.0;
     private bool _isCapturing;
     private bool _isDrawing;
     private bool _isMovingAnnotation;
+    private int _resizingHandleIndex; // 0 = move, 1 = Handle1 (Start/TopLeft), 2 = Handle2 (End/BottomRight)
     private int _selectedAnnotationIndex = -1;
     private int? _editingTextAnnotationIndex;
     private Drawing.PointF _moveOriginStart;
@@ -450,6 +453,7 @@ public partial class ScreenCaptureView : UserControl
         _annotations.Clear();
         _selectedAnnotationIndex = -1;
         _scalePercent = 100;
+        SetCanvasZoom(1.0);
 
         EmptyStatePanel.Visibility = Visibility.Collapsed;
         InlineTextPrompt.Visibility = Visibility.Collapsed;
@@ -557,7 +561,7 @@ public partial class ScreenCaptureView : UserControl
 
     private void UpdateSelectionOverlay()
     {
-        if (SelectionOutlineRect is null)
+        if (SelectionOutlineRect is null || ResizeHandle1 is null || ResizeHandle2 is null)
         {
             return;
         }
@@ -568,11 +572,14 @@ public partial class ScreenCaptureView : UserControl
             _selectedAnnotationIndex >= _annotations.Count)
         {
             SelectionOutlineRect.Visibility = Visibility.Collapsed;
+            ResizeHandle1.Visibility = Visibility.Collapsed;
+            ResizeHandle2.Visibility = Visibility.Collapsed;
             return;
         }
 
+        CaptureAnnotation selected = _annotations[_selectedAnnotationIndex];
         Drawing.RectangleF imgBounds = ScreenCaptureService.GetAnnotationBounds(
-            _annotations[_selectedAnnotationIndex],
+            selected,
             _baseImage.Bitmap.Width,
             _baseImage.Bitmap.Height);
         imgBounds.Inflate(4f, 4f);
@@ -584,11 +591,152 @@ public partial class ScreenCaptureView : UserControl
             SelectionOutlineRect.Width = displayRect.Width;
             SelectionOutlineRect.Height = displayRect.Height;
             SelectionOutlineRect.Visibility = Visibility.Visible;
+
+            if (TryGetResizeHandleDisplayPoints(selected, out Point h1, out Point h2))
+            {
+                Canvas.SetLeft(ResizeHandle1, h1.X - 5.5);
+                Canvas.SetTop(ResizeHandle1, h1.Y - 5.5);
+                ResizeHandle1.Visibility = Visibility.Visible;
+
+                Canvas.SetLeft(ResizeHandle2, h2.X - 5.5);
+                Canvas.SetTop(ResizeHandle2, h2.Y - 5.5);
+                ResizeHandle2.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                ResizeHandle1.Visibility = Visibility.Collapsed;
+                ResizeHandle2.Visibility = Visibility.Collapsed;
+            }
         }
         else
         {
             SelectionOutlineRect.Visibility = Visibility.Collapsed;
+            ResizeHandle1.Visibility = Visibility.Collapsed;
+            ResizeHandle2.Visibility = Visibility.Collapsed;
         }
+    }
+
+    private bool TryGetResizeHandleDisplayPoints(CaptureAnnotation ann, out Point handle1, out Point handle2)
+    {
+        handle1 = default;
+        handle2 = default;
+
+        if (_baseImage is null || _compositeBitmap is null || PreviewImage.ActualWidth <= 0 || PreviewImage.ActualHeight <= 0)
+        {
+            return false;
+        }
+
+        if (ann.Kind is AnnotationToolKind.StepBadge or AnnotationToolKind.Text)
+        {
+            return false;
+        }
+
+        Drawing.PointF p1 = ann.Kind == AnnotationToolKind.Arrow
+            ? ann.Start
+            : new Drawing.PointF(MathF.Min(ann.Start.X, ann.End.X), MathF.Min(ann.Start.Y, ann.End.Y));
+        Drawing.PointF p2 = ann.Kind == AnnotationToolKind.Arrow
+            ? ann.End
+            : new Drawing.PointF(MathF.Max(ann.Start.X, ann.End.X), MathF.Max(ann.Start.Y, ann.End.Y));
+
+        BeautifyOptions beautify = GetBeautifyOptions();
+        double offsetX = beautify.Enabled ? beautify.Padding : 0;
+        double offsetY = beautify.Enabled ? beautify.Padding : 0;
+        double scaleX = PreviewImage.ActualWidth / _compositeBitmap.Width;
+        double scaleY = PreviewImage.ActualHeight / _compositeBitmap.Height;
+
+        handle1 = new Point((p1.X + offsetX) * scaleX, (p1.Y + offsetY) * scaleY);
+        handle2 = new Point((p2.X + offsetX) * scaleX, (p2.Y + offsetY) * scaleY);
+        return true;
+    }
+
+    private int HitTestResizeHandles(Point displayPt)
+    {
+        if (ToolMoveRadio.IsChecked != true ||
+            _selectedAnnotationIndex < 0 ||
+            _selectedAnnotationIndex >= _annotations.Count)
+        {
+            return 0;
+        }
+
+        if (!TryGetResizeHandleDisplayPoints(_annotations[_selectedAnnotationIndex], out Point h1, out Point h2))
+        {
+            return 0;
+        }
+
+        double maxDistSq = Math.Pow(10.0 / Math.Max(0.5, _canvasZoom), 2);
+        double d2 = Math.Pow(displayPt.X - h2.X, 2) + Math.Pow(displayPt.Y - h2.Y, 2);
+        if (d2 <= maxDistSq) return 2;
+
+        double d1 = Math.Pow(displayPt.X - h1.X, 2) + Math.Pow(displayPt.Y - h1.Y, 2);
+        if (d1 <= maxDistSq) return 1;
+
+        return 0;
+    }
+
+    private void SetCanvasZoom(double zoom)
+    {
+        _canvasZoom = Math.Clamp(zoom, 0.5, 4.0);
+        if (CanvasZoomTransform is not null)
+        {
+            CanvasZoomTransform.ScaleX = _canvasZoom;
+            CanvasZoomTransform.ScaleY = _canvasZoom;
+        }
+
+        if (CanvasZoomResetButton is not null)
+        {
+            CanvasZoomResetButton.Content = $"%{(int)Math.Round(_canvasZoom * 100)}";
+        }
+    }
+
+    private void CanvasScrollViewer_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (ImageStageGrid is null)
+        {
+            return;
+        }
+
+        ImageStageGrid.MaxWidth = Math.Max(140, CanvasScrollViewer.ActualWidth - 26);
+        ImageStageGrid.MaxHeight = Math.Max(120, CanvasScrollViewer.ActualHeight - 26);
+    }
+
+    private void CanvasScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (Keyboard.Modifiers != ModifierKeys.Control || _baseImage is null)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        double factor = e.Delta > 0 ? 1.15 : (1.0 / 1.15);
+        SetCanvasZoom(_canvasZoom * factor);
+    }
+
+    private void CanvasZoomResetButton_Click(object sender, RoutedEventArgs e)
+    {
+        SetCanvasZoom(1.0);
+        ShowFeedback("Tuval yakınlaştırması sıfırlandı (%100)");
+    }
+
+    private void ColorDot_Click(object sender, RoutedEventArgs e)
+    {
+        if (ToolMoveRadio.IsChecked != true ||
+            _selectedAnnotationIndex < 0 ||
+            _selectedAnnotationIndex >= _annotations.Count)
+        {
+            return;
+        }
+
+        Drawing.Color newColor = GetActiveColor();
+        Drawing.Color oldColor = _annotations[_selectedAnnotationIndex].Color;
+        if (newColor.ToArgb() == oldColor.ToArgb())
+        {
+            return;
+        }
+
+        _annotations[_selectedAnnotationIndex] = _annotations[_selectedAnnotationIndex] with { Color = newColor };
+        RecordAction(new ChangeColorAnnotationAction(_selectedAnnotationIndex, oldColor, newColor));
+        RebuildCompositeAndExport();
+        ShowFeedback("Renk güncellendi ✓");
     }
 
     private void DeleteSelectedAnnotation()
@@ -730,7 +878,16 @@ public partial class ScreenCaptureView : UserControl
                     _annotations[move.Index] = _annotations[move.Index] with { Start = move.OldStart, End = move.OldEnd };
                 }
 
-                ShowFeedback("Taşıma geri alındı");
+                ShowFeedback("Konum/boyut değişikliği geri alındı");
+                break;
+
+            case ChangeColorAnnotationAction clr:
+                if (clr.Index >= 0 && clr.Index < _annotations.Count)
+                {
+                    _annotations[clr.Index] = _annotations[clr.Index] with { Color = clr.OldColor };
+                }
+
+                ShowFeedback("Renk değişikliği geri alındı");
                 break;
 
             case DeleteAnnotationAction del:
@@ -790,7 +947,16 @@ public partial class ScreenCaptureView : UserControl
                     _annotations[move.Index] = _annotations[move.Index] with { Start = move.NewStart, End = move.NewEnd };
                 }
 
-                ShowFeedback("Taşıma yinelendi");
+                ShowFeedback("Konum/boyut değişikliği yinelendi");
+                break;
+
+            case ChangeColorAnnotationAction clr:
+                if (clr.Index >= 0 && clr.Index < _annotations.Count)
+                {
+                    _annotations[clr.Index] = _annotations[clr.Index] with { Color = clr.NewColor };
+                }
+
+                ShowFeedback("Renk değişikliği yinelendi");
                 break;
 
             case DeleteAnnotationAction del:
@@ -999,9 +1165,34 @@ public partial class ScreenCaptureView : UserControl
             return;
         }
 
-        // Move / Reposition Mode
+        // Move / Reposition / Resize Mode
         if (ToolMoveRadio.IsChecked == true)
         {
+            int handleHit = HitTestResizeHandles(displayPt);
+            if (handleHit > 0 && _selectedAnnotationIndex >= 0 && _selectedAnnotationIndex < _annotations.Count)
+            {
+                CaptureAnnotation target = _annotations[_selectedAnnotationIndex];
+                if (target.Kind != AnnotationToolKind.Arrow)
+                {
+                    // Normalize Start=TopLeft, End=BottomRight so Handle1 & Handle2 stay consistent
+                    target = target with
+                    {
+                        Start = new Drawing.PointF(MathF.Min(target.Start.X, target.End.X), MathF.Min(target.Start.Y, target.End.Y)),
+                        End = new Drawing.PointF(MathF.Max(target.Start.X, target.End.X), MathF.Max(target.Start.Y, target.End.Y))
+                    };
+                    _annotations[_selectedAnnotationIndex] = target;
+                }
+
+                _resizingHandleIndex = handleHit;
+                _isMovingAnnotation = true;
+                _moveOriginStart = target.Start;
+                _moveOriginEnd = target.End;
+                _movePointerDownImage = imgPt;
+                _lastDragPreviewUtc = DateTime.MinValue;
+                ImageStageGrid.CaptureMouse();
+                return;
+            }
+
             int hitIdx = ScreenCaptureService.HitTestAnnotation(
                 _annotations,
                 imgPt,
@@ -1032,6 +1223,7 @@ public partial class ScreenCaptureView : UserControl
                 return;
             }
 
+            _resizingHandleIndex = 0;
             _isMovingAnnotation = true;
             _moveOriginStart = _annotations[hitIdx].Start;
             _moveOriginEnd = _annotations[hitIdx].End;
@@ -1096,13 +1288,25 @@ public partial class ScreenCaptureView : UserControl
                 _selectedAnnotationIndex < _annotations.Count &&
                 TryMapDisplayToBaseImage(e.GetPosition(PreviewImage), out Drawing.PointF curImg))
             {
-                float dx = curImg.X - _movePointerDownImage.X;
-                float dy = curImg.Y - _movePointerDownImage.Y;
-                _annotations[_selectedAnnotationIndex] = _annotations[_selectedAnnotationIndex] with
+                CaptureAnnotation current = _annotations[_selectedAnnotationIndex];
+                if (_resizingHandleIndex == 1)
                 {
-                    Start = new Drawing.PointF(_moveOriginStart.X + dx, _moveOriginStart.Y + dy),
-                    End = new Drawing.PointF(_moveOriginEnd.X + dx, _moveOriginEnd.Y + dy)
-                };
+                    _annotations[_selectedAnnotationIndex] = current with { Start = curImg };
+                }
+                else if (_resizingHandleIndex == 2)
+                {
+                    _annotations[_selectedAnnotationIndex] = current with { End = curImg };
+                }
+                else
+                {
+                    float dx = curImg.X - _movePointerDownImage.X;
+                    float dy = curImg.Y - _movePointerDownImage.Y;
+                    _annotations[_selectedAnnotationIndex] = current with
+                    {
+                        Start = new Drawing.PointF(_moveOriginStart.X + dx, _moveOriginStart.Y + dy),
+                        End = new Drawing.PointF(_moveOriginEnd.X + dx, _moveOriginEnd.Y + dy)
+                    };
+                }
 
                 UpdateSelectionOverlay();
 
@@ -1120,7 +1324,15 @@ public partial class ScreenCaptureView : UserControl
 
         if (ToolMoveRadio.IsChecked == true && !_isDrawing && _baseImage is not null)
         {
-            if (TryMapDisplayToBaseImage(e.GetPosition(PreviewImage), out Drawing.PointF hoverImg))
+            Point hoverDisplay = e.GetPosition(PreviewImage);
+            int handleHit = HitTestResizeHandles(hoverDisplay);
+            if (handleHit > 0)
+            {
+                ImageStageGrid.Cursor = Cursors.SizeNWSE;
+                return;
+            }
+
+            if (TryMapDisplayToBaseImage(hoverDisplay, out Drawing.PointF hoverImg))
             {
                 int hit = ScreenCaptureService.HitTestAnnotation(
                     _annotations,
@@ -1152,17 +1364,22 @@ public partial class ScreenCaptureView : UserControl
     {
         if (_isMovingAnnotation)
         {
+            bool wasResize = _resizingHandleIndex > 0;
             _isMovingAnnotation = false;
+            _resizingHandleIndex = 0;
             ImageStageGrid.ReleaseMouseCapture();
 
             if (_selectedAnnotationIndex >= 0 && _selectedAnnotationIndex < _annotations.Count)
             {
                 CaptureAnnotation current = _annotations[_selectedAnnotationIndex];
-                float movedDist = MathF.Sqrt(
+                float deltaStart = MathF.Sqrt(
                     MathF.Pow(current.Start.X - _moveOriginStart.X, 2) +
                     MathF.Pow(current.Start.Y - _moveOriginStart.Y, 2));
+                float deltaEnd = MathF.Sqrt(
+                    MathF.Pow(current.End.X - _moveOriginEnd.X, 2) +
+                    MathF.Pow(current.End.Y - _moveOriginEnd.Y, 2));
 
-                if (movedDist > 0.5f)
+                if (deltaStart > 0.5f || deltaEnd > 0.5f)
                 {
                     RecordAction(new MoveAnnotationAction(
                         _selectedAnnotationIndex,
@@ -1171,7 +1388,7 @@ public partial class ScreenCaptureView : UserControl
                         current.Start,
                         current.End));
                     RebuildCompositeAndExport();
-                    ShowFeedback("Konum güncellendi ✓");
+                    ShowFeedback(wasResize ? "Boyut güncellendi ✓" : "Konum güncellendi ✓");
                 }
                 else
                 {

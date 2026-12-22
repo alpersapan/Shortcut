@@ -34,17 +34,22 @@ public partial class XmlViewerView : UserControl
     private readonly DispatcherTimer _parseDebounceTimer;
     private readonly DispatcherTimer _feedbackTimer;
 
+    private const int AsyncParseThresholdChars = 65_536;
+
     private XmlTreeNode? _currentRoot;
     private XDocument? _currentDocument;
     private bool _suppressTextChanged;
     private string? _currentFilePath;
+    private string? _clipboardAutoUrl;
     private int? _lastErrorLine;
     private int _lastErrorColumn = 1;
+    private long _parseGeneration;
 
     public XmlViewerView(IToolHost host)
     {
         _host = host;
         InitializeComponent();
+        CodeEditorNavigation.EnableCtrlWheelZoom(XmlEditorTextBox, EditorLineGutter);
 
         _parseDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
         _parseDebounceTimer.Tick += (_, _) =>
@@ -72,23 +77,54 @@ public partial class XmlViewerView : UserControl
         if (!string.IsNullOrWhiteSpace(XmlEditorTextBox.Text))
         {
             AutoPasteButton.Visibility = Visibility.Collapsed;
+            _clipboardAutoUrl = null;
             return;
         }
 
         try
         {
-            bool hasXml = Clipboard.ContainsText() && DataFormatConverter.LooksLikeValidXml(Clipboard.GetText());
-            AutoPasteButton.Visibility = hasXml ? Visibility.Visible : Visibility.Collapsed;
+            if (Clipboard.ContainsText())
+            {
+                string clip = Clipboard.GetText();
+                if (DataFormatConverter.LooksLikeValidXml(clip))
+                {
+                    _clipboardAutoUrl = null;
+                    AutoPasteButton.Content = "📋 Panodan XML Yapıştır";
+                    AutoPasteButton.ToolTip = "Panoda algılanan geçerli XML'i yapıştır";
+                    AutoPasteButton.Visibility = Visibility.Visible;
+                    return;
+                }
+
+                if (UrlContentFetcher.LooksLikeHttpUrl(clip))
+                {
+                    _clipboardAutoUrl = clip.Trim();
+                    AutoPasteButton.Content = "🌐 Panodaki URL'den Getir";
+                    AutoPasteButton.ToolTip = _clipboardAutoUrl;
+                    AutoPasteButton.Visibility = Visibility.Visible;
+                    return;
+                }
+            }
         }
         catch
         {
-            AutoPasteButton.Visibility = Visibility.Collapsed;
+            // Ignore clipboard errors.
         }
+
+        _clipboardAutoUrl = null;
+        AutoPasteButton.Visibility = Visibility.Collapsed;
     }
 
     private void AutoPasteButton_Click(object sender, RoutedEventArgs e)
     {
         AutoPasteButton.Visibility = Visibility.Collapsed;
+        if (!string.IsNullOrEmpty(_clipboardAutoUrl))
+        {
+            string url = _clipboardAutoUrl;
+            _clipboardAutoUrl = null;
+            _ = UrlBar.FetchUrlAsync(url);
+            return;
+        }
+
         try
         {
             if (Clipboard.ContainsText())
@@ -100,9 +136,28 @@ public partial class XmlViewerView : UserControl
         }
         catch (Exception ex)
         {
-            ShowFeedback($"Pano okunamadı: {ex.Message}");
+            ShowFeedback($"Pano okunamadı: {ex.Message}", isError: true);
         }
     }
+
+    private void OpenUrlButton_Click(object sender, RoutedEventArgs e) =>
+        UrlBar.ToggleOpen();
+
+    private void UrlBar_ContentFetched(UrlFetchResult result)
+    {
+        _currentFilePath = null;
+        _clipboardAutoUrl = null;
+        SetEditorText(result.Content);
+        ParseCurrentText();
+        string sizeLabel = result.BytesReceived >= 1024
+            ? $"{result.BytesReceived / 1024.0:F1} KB"
+            : $"{result.BytesReceived} B";
+        ShowFeedback($"URL'den yüklendi ({sizeLabel}) ✓");
+        Dispatcher.BeginInvoke(() => XmlEditorTextBox.Focus());
+    }
+
+    private void UrlBar_Closed() =>
+        Dispatcher.BeginInvoke(() => XmlEditorTextBox.Focus());
 
     private void ConvertToJsonButton_Click(object sender, RoutedEventArgs e)
     {
@@ -212,6 +267,18 @@ public partial class XmlViewerView : UserControl
         }
     }
 
+    private void SendToDiffButton_Click(object sender, RoutedEventArgs e)
+    {
+        string raw = XmlEditorTextBox.Text;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return;
+        }
+
+        ToolBridge.SendToTextDiff(raw, "XML Görüntüleyici");
+        ShowFeedback("Metin Karşılaştırma'ya gönderildi ✓");
+    }
+
     private void SaveFileButton_Click(object sender, RoutedEventArgs e) => SaveCurrentFile();
 
     private void SaveCurrentFile()
@@ -294,13 +361,53 @@ public partial class XmlViewerView : UserControl
             return true;
         }
 
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.L)
+        {
+            UrlBar.OpenAndFocus();
+            return true;
+        }
+
         return false;
     }
 
-    private void ParseCurrentText()
+    private async void ParseCurrentText()
     {
+        long gen = ++_parseGeneration;
         string raw = XmlEditorTextBox.Text;
-        XmlParseResult result = XmlViewerService.Parse(raw);
+
+        if (UrlContentFetcher.LooksLikeHttpUrl(raw))
+        {
+            _currentRoot = null;
+            _currentDocument = null;
+            _lastErrorLine = null;
+            EditorLineGutter.ErrorLine = null;
+            XmlTreeView.ItemsSource = null;
+            TreeEmptyHint.Visibility = Visibility.Visible;
+            ErrorBanner.Visibility = Visibility.Collapsed;
+            SelectedXPathButton.Visibility = Visibility.Collapsed;
+            SearchMatchText.Visibility = Visibility.Collapsed;
+            StatusDot.Fill = ReadyDotBrush;
+            StatusSummaryText.Text = "URL algılandı — Getir ile yükleyebilirsiniz";
+            UrlBar.OfferDetectedUrl(raw);
+            return;
+        }
+
+        UrlBar.DismissDetectedUrlHint();
+        XmlParseResult result;
+        if (raw.Length >= AsyncParseThresholdChars)
+        {
+            StatusDot.Fill = ReadyDotBrush;
+            StatusSummaryText.Text = "Ayrıştırılıyor...";
+            result = await Task.Run(() => XmlViewerService.Parse(raw));
+            if (gen != _parseGeneration || Dispatcher.HasShutdownStarted)
+            {
+                return;
+            }
+        }
+        else
+        {
+            result = XmlViewerService.Parse(raw);
+        }
 
         if (result.IsEmpty)
         {
@@ -460,7 +567,7 @@ public partial class XmlViewerView : UserControl
         _parseDebounceTimer.Stop();
         try
         {
-            string content = File.ReadAllText(filePath);
+            string content = SafeFileLoader.ReadTextSafe(filePath);
             _currentFilePath = filePath;
             SetEditorText(content);
             ParseCurrentText();

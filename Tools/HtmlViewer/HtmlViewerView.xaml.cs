@@ -85,12 +85,15 @@ public partial class HtmlViewerView : UserControl
     private bool _webViewSuspended;
     private string? _tempPreviewFilePath;
     private string? _currentFilePath;
+    private string? _lastFetchedUrl;
+    private string? _clipboardAutoUrl;
     private int? _firstWarningLine;
 
     public HtmlViewerView(IToolHost host)
     {
         _host = host;
         InitializeComponent();
+        CodeEditorNavigation.EnableCtrlWheelZoom(HtmlEditorTextBox, EditorLineGutter);
         PreviewWebView.DefaultBackgroundColor = System.Drawing.Color.FromArgb(255, 27, 31, 42);
 
         _updateDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) };
@@ -186,27 +189,60 @@ public partial class HtmlViewerView : UserControl
         if (!string.IsNullOrWhiteSpace(HtmlEditorTextBox.Text))
         {
             AutoPasteButton.Visibility = Visibility.Collapsed;
+            _clipboardAutoUrl = null;
             return;
         }
 
         try
         {
-            bool hasHtml = Clipboard.ContainsText() && DataFormatConverter.LooksLikeHtml(Clipboard.GetText());
-            AutoPasteButton.Visibility = hasHtml ? Visibility.Visible : Visibility.Collapsed;
+            if (Clipboard.ContainsText())
+            {
+                string clip = Clipboard.GetText();
+                if (DataFormatConverter.LooksLikeHtml(clip))
+                {
+                    _clipboardAutoUrl = null;
+                    AutoPasteButton.Content = "📋 Panodan HTML Yapıştır";
+                    AutoPasteButton.ToolTip = "Panoda algılanan HTML kodunu editöre yapıştır";
+                    AutoPasteButton.Visibility = Visibility.Visible;
+                    return;
+                }
+
+                if (UrlContentFetcher.LooksLikeHttpUrl(clip))
+                {
+                    _clipboardAutoUrl = clip.Trim();
+                    AutoPasteButton.Content = "🌐 Panodaki URL'den Getir";
+                    AutoPasteButton.ToolTip = _clipboardAutoUrl;
+                    AutoPasteButton.Visibility = Visibility.Visible;
+                    return;
+                }
+            }
         }
         catch
         {
-            AutoPasteButton.Visibility = Visibility.Collapsed;
+            // Ignore clipboard errors.
         }
+
+        _clipboardAutoUrl = null;
+        AutoPasteButton.Visibility = Visibility.Collapsed;
     }
 
     private void AutoPasteButton_Click(object sender, RoutedEventArgs e)
     {
         AutoPasteButton.Visibility = Visibility.Collapsed;
+        if (!string.IsNullOrEmpty(_clipboardAutoUrl))
+        {
+            string url = _clipboardAutoUrl;
+            _clipboardAutoUrl = null;
+            _ = UrlBar.FetchUrlAsync(url);
+            return;
+        }
+
         try
         {
             if (Clipboard.ContainsText())
             {
+                _lastFetchedUrl = null;
+                UrlBar.ResetSourceUrl();
                 SetEditorText(Clipboard.GetText());
                 RefreshOutput();
                 ShowFeedback("Panodaki HTML yapıştırıldı ✓");
@@ -217,6 +253,26 @@ public partial class HtmlViewerView : UserControl
             ShowFeedback($"Pano okunamadı: {ex.Message}");
         }
     }
+
+    private void OpenUrlButton_Click(object sender, RoutedEventArgs e) =>
+        UrlBar.ToggleOpen();
+
+    private void UrlBar_ContentFetched(UrlFetchResult result)
+    {
+        _currentFilePath = null;
+        _clipboardAutoUrl = null;
+        _lastFetchedUrl = result.FinalUrl;
+        SetEditorText(result.Content);
+        RefreshOutput();
+        string sizeLabel = result.BytesReceived >= 1024
+            ? $"{result.BytesReceived / 1024.0:F1} KB"
+            : $"{result.BytesReceived} B";
+        ShowFeedback($"URL'den yüklendi ({sizeLabel}) ✓");
+        Dispatcher.BeginInvoke(() => HtmlEditorTextBox.Focus());
+    }
+
+    private void UrlBar_Closed() =>
+        Dispatcher.BeginInvoke(() => HtmlEditorTextBox.Focus());
 
     private void ViewportPreset_Checked(object sender, RoutedEventArgs e)
     {
@@ -268,6 +324,12 @@ public partial class HtmlViewerView : UserControl
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.S)
         {
             SaveCurrentFile();
+            return true;
+        }
+
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.L)
+        {
+            UrlBar.OpenAndFocus();
             return true;
         }
 
@@ -434,6 +496,23 @@ public partial class HtmlViewerView : UserControl
 
     private void UpdateParsedState(string raw)
     {
+        if (UrlContentFetcher.LooksLikeHttpUrl(raw))
+        {
+            _currentRoots = [];
+            _firstWarningLine = null;
+            EditorLineGutter.ErrorLine = null;
+            HtmlTreeView.ItemsSource = null;
+            TreeEmptyHint.Visibility = Visibility.Visible;
+            WarningBanner.Visibility = Visibility.Collapsed;
+            SelectedSelectorButton.Visibility = Visibility.Collapsed;
+            SearchMatchText.Visibility = Visibility.Collapsed;
+            StatusDot.Fill = ReadyDotBrush;
+            StatusSummaryText.Text = "URL algılandı — Getir ile yükleyebilirsiniz";
+            UrlBar.OfferDetectedUrl(raw);
+            return;
+        }
+
+        UrlBar.DismissDetectedUrlHint();
         HtmlParseResult result = HtmlViewerService.Parse(raw);
 
         if (result.IsEmpty)
@@ -496,11 +575,15 @@ public partial class HtmlViewerView : UserControl
                 return;
             }
 
-            if (rawHtml.Length <= MaxNavigateToStringChars)
+            string htmlToRender = !string.IsNullOrEmpty(_lastFetchedUrl)
+                ? UrlContentFetcher.InjectHtmlBaseHref(rawHtml, _lastFetchedUrl)
+                : rawHtml;
+
+            if (htmlToRender.Length <= MaxNavigateToStringChars)
             {
                 try
                 {
-                    PreviewWebView.NavigateToString(rawHtml);
+                    PreviewWebView.NavigateToString(htmlToRender);
                     return;
                 }
                 catch (ArgumentException)
@@ -510,7 +593,7 @@ public partial class HtmlViewerView : UserControl
             }
 
             // WebView2 NavigateToString has a ~2MB limit; fall back to a temp file for huge HTML documents.
-            string tempPath = WriteTempPreviewFile(rawHtml);
+            string tempPath = WriteTempPreviewFile(htmlToRender);
             PreviewWebView.CoreWebView2.Navigate(new Uri(tempPath).AbsoluteUri);
         }
         catch (Exception ex)
@@ -605,8 +688,10 @@ public partial class HtmlViewerView : UserControl
         _updateDebounceTimer.Stop();
         try
         {
-            string content = File.ReadAllText(filePath);
+            string content = SafeFileLoader.ReadTextSafe(filePath);
             _currentFilePath = filePath;
+            _lastFetchedUrl = null;
+            UrlBar.ResetSourceUrl();
             SetEditorText(content);
             RefreshOutput();
             ShowFeedback($"Yüklendi: {Path.GetFileName(filePath)}");
@@ -688,6 +773,18 @@ public partial class HtmlViewerView : UserControl
         }
     }
 
+    private void SendToDiffButton_Click(object sender, RoutedEventArgs e)
+    {
+        string raw = HtmlEditorTextBox.Text;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return;
+        }
+
+        ToolBridge.SendToTextDiff(raw, "HTML Görüntüleyici");
+        ShowFeedback("Metin Karşılaştırma'ya gönderildi ✓");
+    }
+
     private void OpenFileButton_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
@@ -704,6 +801,8 @@ public partial class HtmlViewerView : UserControl
 
     private void ClearButton_Click(object sender, RoutedEventArgs e)
     {
+        _lastFetchedUrl = null;
+        UrlBar.ResetSourceUrl();
         SetEditorText(string.Empty);
         SearchTextBox.Text = string.Empty;
         RefreshOutput();
@@ -732,7 +831,10 @@ public partial class HtmlViewerView : UserControl
 
         try
         {
-            string tempPath = WriteTempPreviewFile(raw);
+            string htmlToOpen = !string.IsNullOrEmpty(_lastFetchedUrl)
+                ? UrlContentFetcher.InjectHtmlBaseHref(raw, _lastFetchedUrl)
+                : raw;
+            string tempPath = WriteTempPreviewFile(htmlToOpen);
             TryOpenExternalUrl(tempPath);
             ShowFeedback("Varsayılan tarayıcıda açıldı");
         }

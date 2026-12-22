@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 
@@ -454,6 +455,30 @@ public static class CodeEditorNavigation
         {
             editor.ScrollToLine(visualLine);
         }
+    }
+
+    /// <summary>
+    /// Enables Ctrl + MouseWheel font-size zooming (9–30 DIP) on a TextBox editor
+    /// and synchronizes an optional LineNumberGutter immediately.
+    /// </summary>
+    public static void EnableCtrlWheelZoom(TextBox editor, LineNumberGutter? gutter = null, double minSize = 9.0, double maxSize = 30.0)
+    {
+        editor.PreviewMouseWheel += (_, e) =>
+        {
+            if (Keyboard.Modifiers != ModifierKeys.Control)
+            {
+                return;
+            }
+
+            e.Handled = true;
+            double step = e.Delta > 0 ? 1.0 : -1.0;
+            double next = Math.Clamp(editor.FontSize + step, minSize, maxSize);
+            if (Math.Abs(next - editor.FontSize) > 0.05)
+            {
+                editor.FontSize = next;
+                gutter?.Dispatcher.BeginInvoke(gutter.Refresh, DispatcherPriority.Render);
+            }
+        };
     }
 }
 

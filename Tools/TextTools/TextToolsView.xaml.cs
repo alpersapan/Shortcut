@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Shortcut.Core;
+using Shortcut.UI;
 
 namespace Shortcut.Tools.TextTools;
 
@@ -38,6 +39,7 @@ public partial class TextToolsView : UserControl
     {
         _host = host;
         InitializeComponent();
+        CodeEditorNavigation.EnableCtrlWheelZoom(EditorTextBox, EditorLineGutter);
 
         _statsDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         _statsDebounceTimer.Tick += (_, _) =>
@@ -304,7 +306,7 @@ public partial class TextToolsView : UserControl
     {
         try
         {
-            string content = File.ReadAllText(path);
+            string content = SafeFileLoader.ReadTextSafe(path);
             if (!string.IsNullOrEmpty(EditorTextBox.Text))
             {
                 PushUndoState(EditorTextBox.Text);

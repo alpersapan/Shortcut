@@ -44,6 +44,7 @@ public partial class App : Application
 
         DispatcherUnhandledException += (_, args) =>
         {
+            CrashLogger.Log("UI", args.Exception);
             MessageBox.Show(
                 $"Shortcut beklenmeyen bir hatayla karşılaştı:\n\n{args.Exception.Message}",
                 "Shortcut",
@@ -51,6 +52,17 @@ public partial class App : Application
                 MessageBoxImage.Error);
             args.Handled = true;
         };
+
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+            CrashLogger.Log("AppDomain", args.ExceptionObject as Exception);
+
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            CrashLogger.Log("UnobservedTask", args.Exception);
+            args.SetObserved();
+        };
+
+        StartupManager.RefreshPathIfEnabled();
 
         _singleInstanceMutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out bool isFirstInstance);
         if (!isFirstInstance)
@@ -84,10 +96,24 @@ public partial class App : Application
         registry.Register(new ScreenCaptureTool());
         registry.Register(new PresentationPointerTool());
         registry.Register(new LiveMagnifierTool());
+        var textDiffTool = new TextDiffTool();
+
         registry.Register(new XmlViewerTool());
         registry.Register(new HtmlViewerTool());
         registry.Register(new JsonViewerTool());
-        registry.Register(new TextDiffTool());
+        registry.Register(textDiffTool);
+
+        ToolBridge.SendToTextDiffRequested += (content, label) =>
+            Dispatcher.Invoke(() =>
+            {
+                if (Dispatcher.HasShutdownStarted)
+                {
+                    return;
+                }
+
+                ActivateTool(textDiffTool, fromTrayClick: false);
+                textDiffTool.ReceiveIncomingContent(content, label);
+            });
 
         _idleMemoryTrimTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
         _idleMemoryTrimTimer.Tick += (_, _) =>

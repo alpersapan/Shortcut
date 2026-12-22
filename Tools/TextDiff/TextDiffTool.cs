@@ -35,6 +35,9 @@ public sealed class TextDiffTool : ITool
 
     public void OnShown() => _view?.OnShown();
 
+    public void ReceiveIncomingContent(string content, string? sourceLabel = null) =>
+        _view?.ReceiveIncomingContent(content, sourceLabel);
+
     public bool HandleKeyDown(KeyEventArgs e) => _view?.HandleKeyDown(e) ?? false;
 }
 

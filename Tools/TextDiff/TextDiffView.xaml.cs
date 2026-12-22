@@ -8,6 +8,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Shortcut.Core;
+using Shortcut.UI;
 
 namespace Shortcut.Tools.TextDiff;
 
@@ -113,6 +114,8 @@ public partial class TextDiffView : UserControl
     {
         _host = host;
         InitializeComponent();
+        CodeEditorNavigation.EnableCtrlWheelZoom(LeftEditorTextBox, LeftLineGutter);
+        CodeEditorNavigation.EnableCtrlWheelZoom(RightEditorTextBox, RightLineGutter);
 
         _diffDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
         _diffDebounceTimer.Tick += (_, _) =>
@@ -127,6 +130,22 @@ public partial class TextDiffView : UserControl
             _feedbackTimer.Stop();
             FeedbackText.Text = string.Empty;
         };
+    }
+
+    public void ReceiveIncomingContent(string content, string? sourceLabel = null)
+    {
+        if (string.IsNullOrWhiteSpace(LeftEditorTextBox.Text))
+        {
+            SetEditorTexts(content, RightEditorTextBox.Text);
+            RecomputeDiff();
+            ShowFeedback(sourceLabel is not null ? $"{sourceLabel} → Sol panele yüklendi ✓" : "Sol panele yüklendi ✓");
+        }
+        else
+        {
+            SetEditorTexts(LeftEditorTextBox.Text, content);
+            RecomputeDiff();
+            ShowFeedback(sourceLabel is not null ? $"{sourceLabel} → Sağ panele yüklendi ✓" : "Sağ panele yüklendi ✓");
+        }
     }
 
     public void OnShown()
@@ -473,7 +492,7 @@ public partial class TextDiffView : UserControl
     {
         try
         {
-            string content = File.ReadAllText(path);
+            string content = SafeFileLoader.ReadTextSafe(path);
             if (isLeft)
             {
                 SetEditorTexts(content, RightEditorTextBox.Text);

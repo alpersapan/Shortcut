@@ -1,0 +1,186 @@
+<UserControl x:Class="Shortcut.UI.UrlFetchBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Visibility="Collapsed">
+
+    <UserControl.Resources>
+        <Style x:Key="FetchBtnStyle" TargetType="Button">
+            <Setter Property="Background" Value="#253456" />
+            <Setter Property="Foreground" Value="#EBF2FF" />
+            <Setter Property="BorderBrush" Value="#4F8CFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Border"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#2E4270" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#1E2B4A" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CloseBtnStyle" TargetType="Button">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#8B93A7" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#2A3040" />
+                                <Setter Property="Foreground" Value="#F3F4F6" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Border Background="#181C26"
+            BorderBrush="#2C3140"
+            BorderThickness="0,0,0,1"
+            Padding="12,7">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0"
+                           Text="🌐"
+                           FontSize="13"
+                           Foreground="#93C5FD"
+                           VerticalAlignment="Center"
+                           Margin="0,0,8,0" />
+
+                <Border Grid.Column="1"
+                        Background="#13161E"
+                        BorderBrush="#343A4C"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Height="28"
+                        Margin="0,0,7,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Grid Grid.Column="0">
+                            <TextBox x:Name="UrlTextBox"
+                                     Background="Transparent"
+                                     Foreground="#F3F4F6"
+                                     CaretBrush="#60A5FA"
+                                     BorderThickness="0"
+                                     Padding="8,0"
+                                     FontFamily="Cascadia Mono, Consolas, Segoe UI"
+                                     FontSize="12"
+                                     VerticalContentAlignment="Center"
+                                     TextChanged="UrlTextBox_TextChanged"
+                                     PreviewKeyDown="UrlTextBox_PreviewKeyDown" />
+                            <TextBlock x:Name="UrlPlaceholder"
+                                       Text="https://... (Enter ile getir, Esc ile kapat)"
+                                       Foreground="#565E73"
+                                       FontSize="11.5"
+                                       Margin="9,0,0,0"
+                                       VerticalAlignment="Center"
+                                       IsHitTestVisible="False" />
+                        </Grid>
+
+                        <Button x:Name="HistoryButton"
+                                Grid.Column="1"
+                                Style="{StaticResource CloseBtnStyle}"
+                                Width="24"
+                                Height="26"
+                                Content="▾"
+                                Visibility="Collapsed"
+                                ToolTip="Son kullanılan URL'ler"
+                                Click="HistoryButton_Click" />
+                    </Grid>
+                </Border>
+
+                <Button x:Name="FetchButton"
+                        Grid.Column="2"
+                        Style="{StaticResource FetchBtnStyle}"
+                        Content="Getir"
+                        Margin="0,0,5,0"
+                        Click="FetchButton_Click" />
+
+                <Button Grid.Column="3"
+                        Style="{StaticResource CloseBtnStyle}"
+                        Content="✕"
+                        ToolTip="URL çubuğunu kapat (Esc)"
+                        Click="CloseButton_Click" />
+            </Grid>
+
+            <TextBlock x:Name="StatusText"
+                       Grid.Row="1"
+                       Visibility="Collapsed"
+                       Foreground="#FCA5A5"
+                       FontSize="11"
+                       Margin="24,5,0,0"
+                       TextWrapping="Wrap" />
+
+            <Popup x:Name="HistoryPopup"
+                   PlacementTarget="{Binding ElementName=UrlTextBox}"
+                   Placement="Bottom"
+                   StaysOpen="False"
+                   AllowsTransparency="True">
+                <Border Background="#1B1F2A"
+                        BorderBrush="#3B4257"
+                        BorderThickness="1"
+                        CornerRadius="7"
+                        Padding="4"
+                        Margin="0,3,0,0"
+                        MinWidth="340"
+                        MaxWidth="620"
+                        MaxHeight="220">
+                    <ListBox x:Name="HistoryListBox"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Foreground="#E5E7EB"
+                             FontFamily="Cascadia Mono, Consolas"
+                             FontSize="11.5"
+                             SelectionChanged="HistoryListBox_SelectionChanged" />
+                </Border>
+            </Popup>
+        </Grid>
+    </Border>
+</UserControl>
+
